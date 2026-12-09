@@ -66,9 +66,9 @@
     "@beesolve/lambda-keep-active": "^2.2.0"
   },
   "devDependencies": {
-    "@beesolve/lint-config": "1.0.0",
+    "@beesolve/lint-config": "1.0.3",
     "@changesets/cli": "^3.0.3",
-    "@sveltejs/kit": "3.4.1",
+    "@sveltejs/kit": "3.5.0",
     "@sveltejs/vite-plugin-svelte": "^7.3.2",
     "@types/aws-lambda": "^8.10.164",
     "@types/bun": "^1.4.5",
@@ -76,7 +76,7 @@
     "esbuild": "^0.28.2",
     "husky": "^9.1.7",
     "nano-staged": "^1.0.2",
-    "oxfmt": "^0.80.0",
+    "oxfmt": "^0.81.0",
     "oxlint": "^1.95.0",
     "oxlint-tsgolint": "^7.0.2008",
     "typescript": "^7.0.2"
