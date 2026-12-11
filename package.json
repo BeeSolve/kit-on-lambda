@@ -61,28 +61,28 @@
   },
   "dependencies": {
     "@beesolve/lambda-bun-runtime": "^4.10405.1",
-    "@beesolve/lambda-fetch-api": "^2.1.4",
-    "@beesolve/lambda-function-url-protection": "^1.0.0",
-    "@beesolve/lambda-keep-active": "^2.2.0"
+    "@beesolve/lambda-fetch-api": "^2.1.6",
+    "@beesolve/lambda-function-url-protection": "^1.0.2",
+    "@beesolve/lambda-keep-active": "^2.3.0"
   },
   "devDependencies": {
-    "@beesolve/lint-config": "1.0.0",
-    "@changesets/cli": "^3.0.3",
-    "@sveltejs/kit": "3.4.1",
-    "@sveltejs/vite-plugin-svelte": "^7.3.2",
-    "@types/aws-lambda": "^8.10.164",
+    "@beesolve/lint-config": "1.0.3",
+    "@changesets/cli": "^3.1.0",
+    "@sveltejs/kit": "3.5.2",
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@types/aws-lambda": "^8.10.165",
     "@types/bun": "^1.4.5",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "esbuild": "^0.28.2",
     "husky": "^9.1.7",
     "nano-staged": "^1.0.2",
-    "oxfmt": "^0.80.0",
-    "oxlint": "^1.95.0",
-    "oxlint-tsgolint": "^7.0.2008",
+    "oxfmt": "^0.82.0",
+    "oxlint": "^1.97.0",
+    "oxlint-tsgolint": "^7.0.2009",
     "typescript": "^7.0.2"
   },
   "peerDependencies": {
-    "@sveltejs/kit": "^3.4.1",
+    "@sveltejs/kit": "^3.5.2",
     "aws-cdk-lib": "^2.278.0",
     "constructs": "^10.8.1"
   }
