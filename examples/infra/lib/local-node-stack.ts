@@ -9,7 +9,7 @@ export class LocalNodeStack extends Stack {
     super(scope, id, props);
 
     const fn = new Function(this, "Handler", {
-      runtime: Runtime.NODEJS_24_X,
+      runtime: Runtime.NODEJS_26_X,
       architecture: Architecture.ARM_64,
       handler: "handler.handler",
       code: Code.fromAsset(join(buildDir, "server")),

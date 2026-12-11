@@ -1,11 +1,13 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
+import type { Nodejs26FunctionProps } from "@beesolve/cdk-constructs";
+import { Nodejs26Function } from "@beesolve/cdk-constructs";
 import type { BunFunctionProps } from "@beesolve/lambda-bun-runtime";
 import { BunFunction } from "@beesolve/lambda-bun-runtime";
 import { protectedFunctionUrlOrigin } from "@beesolve/lambda-function-url-protection";
 import { LambdaKeepActive } from "@beesolve/lambda-keep-active";
-import { CfnOutput, Duration, RemovalPolicy } from "aws-cdk-lib";
+import { CfnOutput, Duration } from "aws-cdk-lib";
 import type { DistributionProps, OriginBase } from "aws-cdk-lib/aws-cloudfront";
 import {
   AllowedMethods,
@@ -21,10 +23,7 @@ import {
 } from "aws-cdk-lib/aws-cloudfront";
 import { S3BucketOrigin } from "aws-cdk-lib/aws-cloudfront-origins";
 import type { Function } from "aws-cdk-lib/aws-lambda";
-import { Architecture, Code, InvokeMode, LoggingFormat, Runtime } from "aws-cdk-lib/aws-lambda";
-import type { NodejsFunctionProps } from "aws-cdk-lib/aws-lambda-nodejs";
-import { NodejsFunction } from "aws-cdk-lib/aws-lambda-nodejs";
-import { LogGroup, RetentionDays } from "aws-cdk-lib/aws-logs";
+import { InvokeMode, LoggingFormat } from "aws-cdk-lib/aws-lambda";
 import { BlockPublicAccess, Bucket, HttpMethods } from "aws-cdk-lib/aws-s3";
 import { BucketDeployment, Source } from "aws-cdk-lib/aws-s3-deployment";
 import { Construct } from "constructs";
@@ -92,14 +91,11 @@ type SvelteKitProps =
 
       /**
        * By default Lambda with 1024MB and 10s of timeout is created.
-       * By default ARM architecture and Node.js 24 is used.
+       * By default ARM architecture and Node.js 26 is used.
        *
        * You can change any Lambda function options here.
        */
-      readonly lambdaProps?: Omit<
-        NodejsFunctionProps,
-        "entrypoint" | "bundling" | "entry" | "code" | "handler"
-      >;
+      readonly lambdaProps?: Omit<Nodejs26FunctionProps, "entry" | "handler">;
     })
   | (BaseProps & {
       readonly runtime: "bun";
@@ -272,23 +268,12 @@ export class SvelteKit extends Construct {
     if (props.runtime === "node") {
       const { invokeMode = InvokeMode.RESPONSE_STREAM, lambdaProps = {} } = props;
 
-      const { logGroup, ...rest } = lambdaProps;
-
-      return new NodejsFunction(this, "Handler", {
+      return new Nodejs26Function(this, "Handler", {
         memorySize: 1024,
         timeout: Duration.seconds(10),
-        code: Code.fromAsset(`${buildDirectory}/server/`),
+        entry: `${buildDirectory}/server/`,
         handler: `${invokeMode === InvokeMode.RESPONSE_STREAM ? "stream" : "handler"}.handler`,
-        runtime: Runtime.NODEJS_24_X,
-        architecture: Architecture.ARM_64,
-        loggingFormat: LoggingFormat.JSON,
-        logGroup:
-          logGroup ??
-          new LogGroup(this, "HandlerLogGroup", {
-            retention: RetentionDays.TWO_WEEKS,
-            removalPolicy: RemovalPolicy.DESTROY,
-          }),
-        ...rest,
+        ...lambdaProps,
       });
     }
 

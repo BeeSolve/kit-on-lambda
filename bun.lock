@@ -5,6 +5,7 @@
     "": {
       "name": "kit-on-lambda",
       "dependencies": {
+        "@beesolve/cdk-constructs": "^1.2.0",
         "@beesolve/lambda-bun-runtime": "^4.10405.1",
         "@beesolve/lambda-fetch-api": "^2.1.6",
         "@beesolve/lambda-function-url-protection": "^1.0.2",

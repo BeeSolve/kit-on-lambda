@@ -126,7 +126,7 @@ export default (options: AdapterOptions = {}): Adapter => {
         mainFields: ["module", "main"],
         resolveExtensions: [".ts", ".mjs", ".js", ".json"],
         external,
-        target: "node24",
+        target: "node26",
         bundle: true,
         platform: "node",
         outdir: `${out}/server`,

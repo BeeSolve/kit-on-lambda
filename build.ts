@@ -26,6 +26,7 @@ await Promise.all([
       "aws-cdk-lib",
       "constructs",
       "esbuild",
+      "@beesolve/cdk-constructs",
       "@beesolve/lambda-bun-runtime",
       "@beesolve/lambda-function-url-protection",
       "@beesolve/lambda-keep-active",
