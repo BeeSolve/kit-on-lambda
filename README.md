@@ -45,6 +45,23 @@ graph LR
     FnUrl --> Lambda[Lambda - SvelteKit]
 ```
 
+## Public origin (`ORIGIN`)
+
+CloudFront does not forward the viewer `Host` header to the Function URL, so the Lambda sees the Function
+URL host. Set the `ORIGIN` environment variable on the handler to the public origin of the site. Without
+it, SvelteKit's CSRF check rejects `POST` requests (remote functions, forms) with 403, because the browser
+`Origin` differs from the request URL origin built by `@beesolve/lambda-fetch-api` (2.2.0 and later; earlier
+versions took the host from the `Origin` header, which disabled the CSRF check).
+
+```ts
+const site = new SvelteKit(this, "Site", { runtime: "bun" });
+site.handler.addEnvironment("ORIGIN", "https://example.com");
+```
+
+With a custom domain, use that domain. The default `*.cloudfront.net` domain is only known after the first
+deploy, and referencing it from the handler would be a circular dependency, so either use a custom domain
+or set the known domain as a plain string after the first deploy.
+
 ## Local development
 
 The adapter only affects the **build/deploy** output. Locally you run the app as a
