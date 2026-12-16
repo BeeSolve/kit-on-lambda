@@ -1,5 +1,11 @@
 # kit-on-lambda
 
+## 2.2.0
+
+### Minor Changes
+
+- c97d8da: Add the `responseHeadersPolicy` prop to the CDK `SvelteKit` construct. It attaches one CloudFront response headers policy to the default behavior and to every static asset behavior.
+
 ## 2.1.0
 
 ### Minor Changes
