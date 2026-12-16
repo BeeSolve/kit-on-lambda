@@ -1,5 +1,11 @@
 # kit-on-lambda
 
+## 2.2.1
+
+### Patch Changes
+
+- 723182b: Document the `ORIGIN` environment variable that the handler needs with `@beesolve/lambda-fetch-api` 2.2.0 and later. Without it, SvelteKit's CSRF check rejects `POST` requests behind CloudFront.
+
 ## 2.2.0
 
 ### Minor Changes
