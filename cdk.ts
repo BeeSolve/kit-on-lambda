@@ -8,7 +8,11 @@ import { BunFunction } from "@beesolve/lambda-bun-runtime";
 import { protectedFunctionUrlOrigin } from "@beesolve/lambda-function-url-protection";
 import { LambdaKeepActive } from "@beesolve/lambda-keep-active";
 import { CfnOutput, Duration } from "aws-cdk-lib";
-import type { DistributionProps, OriginBase } from "aws-cdk-lib/aws-cloudfront";
+import type {
+  DistributionProps,
+  IResponseHeadersPolicy,
+  OriginBase,
+} from "aws-cdk-lib/aws-cloudfront";
 import {
   AllowedMethods,
   CachePolicy,
@@ -43,6 +47,14 @@ type BaseProps = {
    * internally and cannot be overridden here.
    */
   readonly distributionProps?: Omit<DistributionProps, "defaultBehavior">;
+
+  /**
+   * Response headers policy attached to the default (Lambda) behavior and to every
+   * static asset behavior registered from `routes.json`.
+   *
+   * @default No response headers policy.
+   */
+  readonly responseHeadersPolicy?: IResponseHeadersPolicy;
 
   /**
    * If provided, a CloudFront function is deployed that checks Basic HTTP authentication
@@ -134,6 +146,7 @@ export class SvelteKit extends Construct {
       buildDirectory = resolve(`./build`),
       distributionProps,
       toDefaultOrigin = toFunctionUrlOrigin(),
+      responseHeadersPolicy,
     } = props;
 
     const handler = this.toHandler(props, buildDirectory);
@@ -180,6 +193,7 @@ export class SvelteKit extends Construct {
         originRequestPolicy: OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
         allowedMethods: AllowedMethods.ALLOW_ALL,
         cachePolicy: CachePolicy.CACHING_DISABLED,
+        responseHeadersPolicy,
         functionAssociations:
           props.basicHttpAuthentication != null
             ? [
@@ -222,6 +236,7 @@ export class SvelteKit extends Construct {
         allowedMethods: AllowedMethods.ALLOW_GET_HEAD_OPTIONS,
         originRequestPolicy: OriginRequestPolicy.USER_AGENT_REFERER_HEADERS,
         cachePolicy: CachePolicy.CACHING_OPTIMIZED,
+        responseHeadersPolicy,
       });
     }
 

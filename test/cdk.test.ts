@@ -8,6 +8,7 @@ import { App, Stack } from "aws-cdk-lib";
 import { Template } from "aws-cdk-lib/assertions";
 import { HttpApi, HttpMethod } from "aws-cdk-lib/aws-apigatewayv2";
 import { HttpLambdaIntegration } from "aws-cdk-lib/aws-apigatewayv2-integrations";
+import { ResponseHeadersPolicy } from "aws-cdk-lib/aws-cloudfront";
 import { HttpOrigin } from "aws-cdk-lib/aws-cloudfront-origins";
 import { InvokeMode } from "aws-cdk-lib/aws-lambda";
 
@@ -27,6 +28,26 @@ beforeAll(() => {
 
 afterAll(() => {
   rmSync(buildDirectory, { recursive: true, force: true });
+});
+
+describe("SvelteKit responseHeadersPolicy", () => {
+  it("attaches the policy to the default and every static asset behavior", () => {
+    const app = new App();
+    const stack = new Stack(app, "Test");
+    const responseHeadersPolicy = new ResponseHeadersPolicy(stack, "Headers", {});
+
+    new SvelteKit(stack, "Site", { runtime: "node", buildDirectory, responseHeadersPolicy });
+
+    const template = Template.fromStack(stack);
+    const [distribution] = Object.values(template.findResources("AWS::CloudFront::Distribution"));
+    const config = distribution?.Properties.DistributionConfig;
+    const behaviors = [config.DefaultCacheBehavior, ...config.CacheBehaviors];
+
+    expect(behaviors.length).toBe(3);
+    for (const behavior of behaviors) {
+      expect(behavior.ResponseHeadersPolicyId).toBeDefined();
+    }
+  });
 });
 
 describe("SvelteKit with Function URL (default)", () => {
