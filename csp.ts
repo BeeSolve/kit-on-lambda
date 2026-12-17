@@ -30,6 +30,17 @@ interface StrictCspOptions {
    * @default false
    */
   allowUnsafe?: boolean;
+  /**
+   * Path of a CSP report endpoint, for example `"/_csp-report"` from the CDK `cspReporting`
+   * option. Adds `report-uri` and `report-to csp-endpoint` to the header and a
+   * `Reporting-Endpoints` header to `headers.customHeadersBehavior`.
+   *
+   * Prerendered pages carry their policy in a `<meta>` tag, which browsers cannot report
+   * from. Only the header policy reports.
+   *
+   * @default No report directives.
+   */
+  reportPath?: string;
 }
 
 interface StrictCsp {
@@ -111,7 +122,7 @@ const headerOnlyDirectives = [
  * `responseHeadersPolicy` so `frame-ancestors` is enforced too.
  */
 export function strictCsp(options: StrictCspOptions = {}): StrictCsp {
-  const { sources = {}, allowUnsafe = false } = options;
+  const { sources = {}, allowUnsafe = false, reportPath } = options;
 
   const directives: Record<string, Array<string>> = {};
   for (const [name, values] of Object.entries(defaultDirectives)) {
@@ -133,7 +144,27 @@ export function strictCsp(options: StrictCspOptions = {}): StrictCsp {
     directives[name] = [...new Set([...(directives[name] ?? []), ...extra])];
   }
 
-  const value = headerOnlyDirectives.join("; ");
+  if (reportPath != null && !/^\/[\w\-./~]*$/.test(reportPath)) {
+    throw new Error(`strictCsp: reportPath "${reportPath}" must be an absolute path.`);
+  }
+
+  // SvelteKit drops `report-uri` from the `<meta>` tag and keeps it in dynamic page headers.
+  if (reportPath != null) directives["report-uri"] = [reportPath];
+
+  const value = [
+    ...headerOnlyDirectives,
+    ...(reportPath != null ? [`report-uri ${reportPath}`, "report-to csp-endpoint"] : []),
+  ].join("; ");
+  const customHeaders: Array<{ header: string; value: string; override: true }> = [
+    { header: "Content-Security-Policy", value, override: true },
+  ];
+  if (reportPath != null) {
+    customHeaders.push({
+      header: "Reporting-Endpoints",
+      value: `csp-endpoint="${reportPath}"`,
+      override: true,
+    });
+  }
 
   return {
     csp: {
@@ -145,9 +176,7 @@ export function strictCsp(options: StrictCspOptions = {}): StrictCsp {
       securityHeadersBehavior: {
         contentSecurityPolicy: { contentSecurityPolicy: value, override: true },
       },
-      customHeadersBehavior: {
-        customHeaders: [{ header: "Content-Security-Policy", value, override: true }],
-      },
+      customHeadersBehavior: { customHeaders },
     },
   };
 }
