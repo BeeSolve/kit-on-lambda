@@ -456,6 +456,21 @@ The construct exposes:
 - `handler` — the Lambda function.
 - `distribution` — the CloudFront distribution.
 
+## Content Security Policy (`kit-on-lambda/csp`)
+
+`strictCsp()` returns a SvelteKit `csp` value with no `unsafe-*` source (mode `auto`: nonces for dynamic pages, hashes for prerendered pages), plus the header-only directives (`frame-ancestors` and others) that browsers ignore in the `<meta>` tag SvelteKit writes into prerendered pages.
+
+```ts
+import { sveltekit } from "@sveltejs/kit/vite";
+import { strictCsp } from "kit-on-lambda/csp";
+
+const { csp, headers } = strictCsp();
+// vite.config.ts: sveltekit({ adapter, csp })
+// CDK: new ResponseHeadersPolicy(this, "Headers", { securityHeadersBehavior: headers.securityHeadersBehavior })
+```
+
+When `csp` is configured, both adapters check the build output and the app templates for inline `style` attributes, `on*` handlers, `javascript:` URLs, inline code without nonce or hash, and `unsafe-*` or wildcard sources. The adapter option `csp: { mode }` is `"fail"` (default, the build fails) or `"warn"` (log and continue). Apps without a `csp` config are not checked. Svelte renders `style:` directives as `style` attributes, so use classes. See [Strict CSP](./docs/how-to/strict-csp.md).
+
 ## Observability (OpenTelemetry tracing)
 
 SvelteKit 3 can emit [first-party OpenTelemetry spans](https://svelte.dev/blog/sveltekit-integrated-observability)
