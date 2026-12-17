@@ -206,3 +206,15 @@ export function hasCspConfigured(builder: {
   const { csp } = builder.config;
   return Object.keys(csp?.directives ?? {}).length + Object.keys(csp?.reportOnly ?? {}).length > 0;
 }
+
+/**
+ * Paths of the SvelteKit app and error templates. Dynamically rendered pages are
+ * built from them at runtime, so the CSP verification reads them directly.
+ */
+export function cspTemplateFiles(builder: {
+  config: { files: { appTemplate: string; errorTemplate: string } };
+}): Array<string> {
+  // oxlint-disable-next-line typescript/no-deprecated -- deprecated but supported, and the only place the template paths are exposed
+  const { appTemplate, errorTemplate } = builder.config.files;
+  return [appTemplate, errorTemplate];
+}

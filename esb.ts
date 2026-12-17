@@ -9,6 +9,7 @@ import { build } from "esbuild";
 import { reportViolations, verifyCsp } from "./csp-verify.js";
 import {
   computeRoutes,
+  cspTemplateFiles,
   hasCspConfigured,
   detectPackageManager,
   installCommand,
@@ -45,7 +46,8 @@ interface AdapterOptions {
    */
   external?: Array<string>;
   /**
-   * Build-time check of the prerendered and client HTML against a strict
+   * Build-time check of the prerendered and client HTML and the SvelteKit
+   * app and error templates against a strict
    * Content Security Policy: inline `style` attributes, inline `on*` handlers,
    * `javascript:` URLs, inline scripts and styles without nonce or hash, and
    * `unsafe-inline`, `unsafe-eval` or wildcard sources in the CSP `<meta>` tag.
@@ -111,6 +113,7 @@ export default (options: AdapterOptions = {}): Adapter => {
         reportViolations({
           violations: await verifyCsp({
             directories: [`${out}/client`, `${out}/prerendered`],
+            files: cspTemplateFiles(builder),
           }),
           mode: options.csp?.mode ?? "fail",
           log: builder.log,
