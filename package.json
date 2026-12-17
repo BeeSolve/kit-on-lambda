@@ -90,5 +90,6 @@
     "@sveltejs/kit": "^3.5.2",
     "aws-cdk-lib": "^2.278.0",
     "constructs": "^10.8.1"
-  }
+  },
+  "packageManager": "bun@1.4.5"
 }
