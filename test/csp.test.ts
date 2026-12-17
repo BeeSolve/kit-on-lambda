@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, it, test } from "bun:test";
 
 import { strictCsp } from "../csp.js";
 
@@ -60,5 +60,33 @@ describe("strictCsp", () => {
     expect(headers.customHeadersBehavior.customHeaders).toEqual([
       { header: "Content-Security-Policy", value: headers.value, override: true },
     ]);
+  });
+});
+
+describe("strictCsp reportPath", () => {
+  it("adds report directives and the Reporting-Endpoints header", () => {
+    const { csp, headers } = strictCsp({ reportPath: "/_csp-report" });
+
+    expect(csp.directives?.["report-uri"]).toEqual(["/_csp-report"]);
+    expect(headers.value).toContain("report-uri /_csp-report");
+    expect(headers.value).toContain("report-to csp-endpoint");
+    expect(headers.customHeadersBehavior.customHeaders).toContainEqual({
+      header: "Reporting-Endpoints",
+      value: 'csp-endpoint="/_csp-report"',
+      override: true,
+    });
+  });
+
+  it("does not add report directives by default", () => {
+    const { csp, headers } = strictCsp();
+
+    expect(csp.directives?.["report-uri"]).toBeUndefined();
+    expect(headers.value).not.toContain("report-");
+    expect(headers.customHeadersBehavior.customHeaders).toHaveLength(1);
+  });
+
+  it("rejects a relative or malformed report path", () => {
+    expect(() => strictCsp({ reportPath: "csp" })).toThrow("reportPath");
+    expect(() => strictCsp({ reportPath: "/a;b" })).toThrow("reportPath");
   });
 });
