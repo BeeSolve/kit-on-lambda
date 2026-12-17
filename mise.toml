@@ -1,3 +1,6 @@
+[tools]
+bun = "1.4.5"
+
 [env]
 AWS_REGION = "eu-central-1"
 AWS_PROFILE = "kit-on-lambda-integ"
