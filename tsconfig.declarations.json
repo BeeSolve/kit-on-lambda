@@ -10,5 +10,5 @@
     "skipLibCheck": true,
     "types": ["bun"]
   },
-  "include": ["bun.ts", "esb.ts", "cdk.ts"]
+  "include": ["bun.ts", "esb.ts", "cdk.ts", "csp.ts"]
 }

@@ -5,8 +5,10 @@ import { fileURLToPath } from "node:url";
 
 import type { Adapter, Builder } from "@sveltejs/kit";
 
+import { reportViolations, verifyCsp } from "./csp-verify.js";
 import {
   computeRoutes,
+  hasCspConfigured,
   detectPackageManager,
   installCommand,
   resolveExternalDependencies,
@@ -42,6 +44,24 @@ interface AdapterOptions {
    * @default []
    */
   external?: Array<string>;
+  /**
+   * Build-time check of the prerendered and client HTML against a strict
+   * Content Security Policy: inline `style` attributes, inline `on*` handlers,
+   * `javascript:` URLs, inline scripts and styles without nonce or hash, and
+   * `unsafe-inline`, `unsafe-eval` or wildcard sources in the CSP `<meta>` tag.
+   *
+   * The check runs only when `csp` is configured in the SvelteKit config, so apps without a CSP
+   * are not affected.
+   */
+  csp?: {
+    /**
+     * `"fail"` stops the build and lists every violation, `"warn"` logs them
+     * and continues.
+     *
+     * @default "fail"
+     */
+    mode?: "fail" | "warn";
+  };
   /**
    * Options for Bun build
    */
@@ -83,6 +103,17 @@ export default (options: AdapterOptions = {}): Adapter => {
           builder.compress(`${out}/client`),
           builder.compress(`${out}/prerendered`),
         ]);
+      }
+
+      if (hasCspConfigured(builder)) {
+        builder.log.minor("Verifying Content Security Policy");
+        reportViolations({
+          violations: await verifyCsp({
+            directories: [`${out}/client`, `${out}/prerendered`],
+          }),
+          mode: options.csp?.mode ?? "fail",
+          log: builder.log,
+        });
       }
 
       builder.log.minor("Building server");
