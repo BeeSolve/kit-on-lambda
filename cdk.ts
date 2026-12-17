@@ -32,7 +32,11 @@ import { BlockPublicAccess, Bucket, HttpMethods } from "aws-cdk-lib/aws-s3";
 import { BucketDeployment, Source } from "aws-cdk-lib/aws-s3-deployment";
 import { Construct } from "constructs";
 
+import type { CspReportingProps } from "./csp-reporting.js";
+import { CspReporting } from "./csp-reporting.js";
 import { assertUnreachable } from "./util.js";
+
+export * from "./csp-reporting.js";
 
 type BaseProps = {
   /**
@@ -55,6 +59,15 @@ type BaseProps = {
    * @default No response headers policy.
    */
   readonly responseHeadersPolicy?: IResponseHeadersPolicy;
+
+  /**
+   * Adds an opt-in `/_csp-report` endpoint that collects Content Security Policy violation
+   * reports on the same origin, aggregates them in DynamoDB and shows them on a CloudWatch
+   * dashboard. Pass `true` for the defaults.
+   *
+   * @default No CSP report endpoint.
+   */
+  readonly cspReporting?: true | CspReportingProps;
 
   /**
    * If provided, a CloudFront function is deployed that checks Basic HTTP authentication
@@ -132,6 +145,7 @@ type SvelteKitProps =
 export class SvelteKit extends Construct {
   readonly distribution: Distribution;
   readonly handler: Function;
+  readonly cspReporting?: CspReporting;
 
   constructor(
     scope: Construct,
@@ -226,6 +240,15 @@ export class SvelteKit extends Construct {
       priceClass: PriceClass.PRICE_CLASS_100,
       ...distributionProps,
     });
+
+    if (props.cspReporting != null) {
+      this.cspReporting = new CspReporting(
+        this,
+        "CspReporting",
+        props.cspReporting === true ? {} : props.cspReporting,
+      );
+      this.cspReporting.addToDistribution(distribution);
+    }
 
     const routes: Array<string> = JSON.parse(
       readFileSync(resolve(buildDirectory, "routes.json"), "utf-8"),

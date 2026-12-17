@@ -1,4 +1,4 @@
-import { cp, rm } from "node:fs/promises";
+import { cp, rm, writeFile } from "node:fs/promises";
 
 import { build } from "bun";
 
@@ -38,6 +38,21 @@ await Promise.all([
   }),
 ]);
 console.timeEnd("build");
+
+// The CSP report function ships prebuilt because the AWS SDK it uses is provided by the Lambda
+// runtime, not installed in the consumer project.
+console.time("csp report handler");
+await build({
+  entrypoints: ["files/csp-report/handler.ts"],
+  external: ["@aws-sdk/*"],
+  target: "node",
+  format: "esm",
+  minify: false,
+  sourcemap: "none",
+  outdir: `${outdir}/files/csp-report`,
+});
+await writeFile(`${outdir}/files/csp-report/package.json`, '{"type":"module"}\n');
+console.timeEnd("csp report handler");
 
 console.time("declarations");
 const tsc = Bun.spawn(["tsc", "--project", "tsconfig.declarations.json"], {
