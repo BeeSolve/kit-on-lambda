@@ -102,6 +102,67 @@ Each violation is listed as `file:line rule snippet`. `mode` decides what happen
 The check runs only when `csp` is configured with at least one directive (`directives`
 or `reportOnly`). Apps without a CSP are not checked, so upgrading does not break them.
 
+### 4. Replace the `display: contents` wrapper in `app.html`
+
+The default SvelteKit template wraps the page in an element with an inline style:
+
+```html
+<div style="display: contents">%sveltekit.body%</div>
+```
+
+Strict CSP blocks `style="..."` attributes and SvelteKit cannot hash them, so a
+project created from the default template fails the build until you convert the
+wrapper to a class.
+
+1. Replace the attribute with a class in `src/app.html`.
+
+   ```html
+   <body data-sveltekit-preload-data="hover">
+     <div class="contents">%sveltekit.body%</div>
+   </body>
+   ```
+
+2. Put the rule in `src/app.css`.
+
+   ```css
+   .contents {
+     display: contents;
+   }
+   ```
+
+3. Load it as an external stylesheet from `src/routes/+layout.svelte`.
+
+   ```svelte
+   <script lang="ts">
+     import "../app.css";
+
+     let { children } = $props();
+   </script>
+
+   {@render children()}
+   ```
+
+   Keep `inlineStyleThreshold` at its default of `0`. Vite then emits the CSS as a
+   file that `style-src 'self'` allows. A higher value inlines it into a `<style>`
+   element, which SvelteKit has to hash.
+
+Keep the wrapper element and move only the style. SvelteKit hydrates into the parent
+element of its inline bootstrap script (`document.currentScript.parentElement`), and
+that parent must be this `<div>`. If you remove it, the app hydrates into `<body>`.
+
+Without `display: contents` the wrapper is a normal block box. Layouts that make
+`<body>` a flex or grid container then see one child (the wrapper) instead of your
+page elements. The class restores the original behavior, so check this only if you
+rename or drop the rule.
+
+If you forget the conversion, the build fails with:
+
+```text
+Found 1 Content Security Policy violation(s) in the build output:
+  src/app.html:10 inline-style-attribute <div style="display: contents">
+Fix them, or set csp.mode to "warn" in the adapter options.
+```
+
 ## Common Pitfalls
 
 - **Test with a production build.** `vite dev` adds `'unsafe-inline'` to style
@@ -110,7 +171,7 @@ or `reportOnly`). Apps without a CSP are not checked, so upgrading does not brea
   as a `style="color: red;"` attribute in server-rendered HTML, which the verifier
   reports and the browser blocks. SvelteKit cannot hash style attributes. Use a class
   and an external stylesheet instead, as the examples do for the `display: contents`
-  wrapper in `app.html`.
+  wrapper in `app.html` (see [step 4](#4-replace-the-display-contents-wrapper-in-apphtml)).
 - **Keep CSS external.** `inlineStyleThreshold` defaults to `0`, which keeps
   stylesheets as files. Raising it inlines CSS into `<style>` elements, which
   SvelteKit then has to hash.
