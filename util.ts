@@ -195,3 +195,14 @@ export function computeRoutes(files: Array<string>): Array<string> {
     ),
   ];
 }
+
+/**
+ * Whether `kit.csp` has at least one directive (enforced or report-only), which
+ * is when the build-time CSP verification applies.
+ */
+export function hasCspConfigured(builder: {
+  config: { csp?: { directives?: object; reportOnly?: object } };
+}): boolean {
+  const { csp } = builder.config;
+  return Object.keys(csp?.directives ?? {}).length + Object.keys(csp?.reportOnly ?? {}).length > 0;
+}

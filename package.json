@@ -36,6 +36,10 @@
       "types": "./dist/bun.d.ts",
       "import": "./dist/bun.js"
     },
+    "./csp": {
+      "types": "./dist/csp.d.ts",
+      "import": "./dist/csp.js"
+    },
     "./cdk": {
       "types": "./dist/cdk.d.ts",
       "import": "./dist/cdk.js"

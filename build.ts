@@ -11,7 +11,7 @@ console.timeEnd("remove outdir");
 console.time("build");
 await Promise.all([
   build({
-    entrypoints: ["bun.ts", "esb.ts"],
+    entrypoints: ["bun.ts", "esb.ts", "csp.ts"],
     external: ["esbuild", "@beesolve/lambda-fetch-api"],
     target: "node",
     minify: false,
