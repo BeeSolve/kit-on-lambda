@@ -1,4 +1,5 @@
 import { sveltekit } from "@sveltejs/kit/vite";
+import { strictCsp } from "kit-on-lambda/csp";
 import { defineConfig } from "vite";
 
 const adapterType = process.env.ADAPTER_TYPE ?? "esb";
@@ -10,5 +11,5 @@ const adapter =
     : (await import("kit-on-lambda")).default({ out });
 
 export default defineConfig(async () => ({
-  plugins: [await sveltekit({ adapter })],
+  plugins: [await sveltekit({ adapter, csp: strictCsp().csp, inlineStyleThreshold: 0 })],
 }));

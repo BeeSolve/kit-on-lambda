@@ -149,6 +149,21 @@ describe("verifyCsp", () => {
     expect(violations[0]?.file).toBe(join(dir, "deep/er/a.html"));
   });
 
+  test("scans listed template files and skips missing ones", async () => {
+    const template = write(
+      "src/app.html",
+      `<html><body><div style="display: contents">%sveltekit.body%</div></body></html>`,
+    );
+
+    const violations = await verifyCsp({
+      directories: [],
+      files: [join(dir, "src/missing.html"), template],
+    });
+
+    expect(violations).toHaveLength(1);
+    expect(violations[0]).toMatchObject({ file: template, rule: "inline-style-attribute" });
+  });
+
   test("truncates long snippets", async () => {
     write("a.html", page({ body: `<div style="${"a".repeat(300)}"></div>` }));
 
@@ -206,7 +221,11 @@ describe("adapter", () => {
     const noop = () => {};
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a minimal fake of the Builder methods the adapter calls before the CSP check
     return {
-      config: { paths: { base: "" }, csp },
+      config: {
+        paths: { base: "" },
+        csp,
+        files: { appTemplate: join(out, "app.html"), errorTemplate: join(out, "error.html") },
+      },
       getBuildDirectory: (name: string) => join(out, ".svelte-kit", name),
       log: { minor: noop, warn: noop },
       writeClient: (to: string) => {

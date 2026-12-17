@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 export type CspRule =
@@ -32,14 +32,22 @@ const unsafeKeywords = new Set(["'unsafe-inline'", "'unsafe-eval'", "'unsafe-has
 const wildcardSchemes = new Set(["https:", "http:"]);
 
 /**
- * Scan the `.html` files below `directories` for markup that a strict
- * Content Security Policy blocks or that weakens it. Precompressed `.br` and
- * `.gz` copies are ignored because they only mirror the `.html` files.
+ * Scan the `.html` files below `directories` and the listed `files` for markup
+ * that a strict Content Security Policy blocks or that weakens it. Precompressed
+ * `.br` and `.gz` copies are ignored because they only mirror the `.html` files.
+ *
+ * Dynamically rendered pages are not in the build output, so pass the SvelteKit
+ * app and error templates as `files`. Missing files are skipped.
  */
 export async function verifyCsp(props: {
   directories: Array<string>;
+  files?: Array<string>;
 }): Promise<Array<CspViolation>> {
   const violations: Array<CspViolation> = [];
+  for (const file of props.files ?? []) {
+    if (!existsSync(file)) continue;
+    violations.push(...checkHtml({ file, html: readFileSync(file, "utf8") }));
+  }
   for (const directory of props.directories) {
     for (const file of listHtmlFiles(directory)) {
       violations.push(...checkHtml({ file, html: readFileSync(file, "utf8") }));
