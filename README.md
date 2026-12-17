@@ -469,7 +469,7 @@ const { csp, headers } = strictCsp();
 // CDK: new ResponseHeadersPolicy(this, "Headers", { securityHeadersBehavior: headers.securityHeadersBehavior })
 ```
 
-When `csp` is configured, both adapters check the build output and the app templates for inline `style` attributes, `on*` handlers, `javascript:` URLs, inline code without nonce or hash, and `unsafe-*` or wildcard sources. The adapter option `csp: { mode }` is `"fail"` (default, the build fails) or `"warn"` (log and continue). Apps without a `csp` config are not checked. Svelte renders `style:` directives as `style` attributes, so use classes. See [Strict CSP](./docs/how-to/strict-csp.md).
+When `csp` is configured, both adapters check the build output and the app templates for inline `style` attributes, `on*` handlers, `javascript:` URLs, inline code without nonce or hash, and `unsafe-*` or wildcard sources. The adapter option `csp: { mode }` is `"fail"` (default, the build fails) or `"warn"` (log and continue). Apps without a `csp` config are not checked. Svelte renders `style:` directives as `style` attributes, so use classes. The default `app.html` wrapper `<div style="display: contents">` needs the same conversion. See [Strict CSP](./docs/how-to/strict-csp.md).
 
 ## Observability (OpenTelemetry tracing)
 
