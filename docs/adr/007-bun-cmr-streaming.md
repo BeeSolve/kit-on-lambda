@@ -10,7 +10,7 @@ Accepted
 
 ## Decision
 
-- Depend on `@beesolve/lambda-bun-runtime` `^4.10405.1`. The `SvelteKit` construct with `runtime: "bun"` creates a `BunFunction` on the CMR and no longer creates a `BunLambdaLayer`.
+- Depend on `@beesolve/lambda-bun-runtime` `^4.10500.0`. The `SvelteKit` construct with `runtime: "bun"` creates a `BunFunction` on the CMR and no longer creates a `BunLambdaLayer`.
 - `files/bun/stream.ts` uses `asResponseStreamHandler(protectFetch(...))`, the same shape as the Node handler, so the Function URL origin-token protection applies in streaming mode.
 - Regions without the published runtime use `lambdaProps.bunRuntime: { runtimeArn, runtimeAlias }` with a self-published runtime. There is no layer fallback in the construct.
 - The streaming large-payload integration test (`> 6 MB`) is enabled.
