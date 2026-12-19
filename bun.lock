@@ -6,7 +6,7 @@
       "name": "kit-on-lambda",
       "dependencies": {
         "@beesolve/cdk-constructs": "^1.2.0",
-        "@beesolve/lambda-bun-runtime": "^4.10405.1",
+        "@beesolve/lambda-bun-runtime": "^4.10500.0",
         "@beesolve/lambda-fetch-api": "^2.1.6",
         "@beesolve/lambda-function-url-protection": "^1.0.2",
         "@beesolve/lambda-keep-active": "^2.3.0",
@@ -79,7 +79,7 @@
 
     "@beesolve/helpers": ["@beesolve/helpers@1.0.1", "", { "dependencies": { "valibot": "^1.5.0" }, "peerDependencies": { "typescript": "^7.0.2" }, "optionalPeers": ["typescript"] }, "sha512-BQrBsowWBzxgz0FHkx7RtPSGjUxtw+g4tUVCvPq3G5X1o7YbHIDAAOj+ijVt+mPoY4mbLbkCa1yhDlr4tGK31g=="],
 
-    "@beesolve/lambda-bun-runtime": ["@beesolve/lambda-bun-runtime@4.10405.1", "", { "peerDependencies": { "aws-cdk-lib": "^2.278.0", "constructs": "^10.4.5" }, "bin": { "bun-lambda-runtime": "dist/cli.js" } }, "sha512-gJjk7YnVD3kg/c1FJv6lyQSnW32miIgK1M695h2y8rp6rmCICio/kBeSSH2uQtfEO2nK92GBn9PuYhhqPTx7CA=="],
+    "@beesolve/lambda-bun-runtime": ["@beesolve/lambda-bun-runtime@4.10500.0", "", { "peerDependencies": { "aws-cdk-lib": "^2.278.0", "constructs": "^10.4.5" }, "bin": { "bun-lambda-runtime": "dist/cli.js" } }, "sha512-GPm/9Aq8d8m4A1JuNkyRIVrF07gXfD+t3IDGtemR0wPlIILrTY+Q23IVLz8FR0BFG6wwlR7r1gjsCFXl6kUgnQ=="],
 
     "@beesolve/lambda-fetch-api": ["@beesolve/lambda-fetch-api@2.1.6", "", { "dependencies": { "@beesolve/helpers": "^1.0.1", "@types/aws-lambda": "^8.10.164" }, "peerDependencies": { "typescript": "^7.0.2" }, "optionalPeers": ["typescript"] }, "sha512-WM4e2bAU94La6cTVpkPwVlB1F+D69DYwhrXmyWJ4mmq2Er5ekXd1Zf1YzwIEhoDAAb8F5Gzq1uIZhF5Ag9YPQA=="],
 
