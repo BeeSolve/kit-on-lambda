@@ -1,5 +1,15 @@
 # kit-on-lambda
 
+## 2.4.0
+
+### Minor Changes
+
+- 7c09321: Add an opt-in CSP report endpoint. The `cspReporting` option of the `SvelteKit` construct (and the new `CspReporting` construct) adds a same-origin `/_csp-report` behavior that accepts `report-uri` and `report-to` reports, aggregates them in DynamoDB with a TTL, emits CloudWatch metrics and creates a dashboard. `strictCsp({ reportPath })` adds the matching `report-uri`, `report-to` and `Reporting-Endpoints` header.
+
+### Patch Changes
+
+- 4f118a0: Fix the `headers` of `strictCsp()` for CloudFront. `customHeadersBehavior` no longer carries `Content-Security-Policy`, which CloudFront rejects as a custom header (the deploy failed), and is only set with `reportPath`. The policy in `securityHeadersBehavior` no longer overrides the `Content-Security-Policy` header of dynamic pages, so their nonce policy stays in force. `strictCsp()` now adds `frame-ancestors 'self'` to the SvelteKit policy so dynamic pages keep it.
+
 ## 2.3.2
 
 ### Patch Changes
