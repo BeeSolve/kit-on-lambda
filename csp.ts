@@ -68,12 +68,15 @@ interface StrictCsp {
      * Pass as `securityHeadersBehavior` of a CloudFront `ResponseHeadersPolicy`.
      */
     securityHeadersBehavior: {
-      contentSecurityPolicy: { contentSecurityPolicy: string; override: true };
+      contentSecurityPolicy: { contentSecurityPolicy: string; override: false };
     };
     /**
-     * Pass as `customHeadersBehavior` of a CloudFront `ResponseHeadersPolicy`.
+     * Pass as `customHeadersBehavior` of a CloudFront `ResponseHeadersPolicy`, together with
+     * `securityHeadersBehavior`. Only set when `reportPath` is given, because CloudFront rejects
+     * `Content-Security-Policy` as a custom header, so it can only travel in
+     * `securityHeadersBehavior`.
      */
-    customHeadersBehavior: {
+    customHeadersBehavior?: {
       customHeaders: Array<{ header: string; value: string; override: true }>;
     };
   };
@@ -98,6 +101,8 @@ const defaultDirectives: Record<string, Array<string>> = {
   "object-src": ["none"],
   "base-uri": ["self"],
   "form-action": ["self"],
+  // SvelteKit omits `frame-ancestors` from the `<meta>` tag and keeps it in dynamic page headers.
+  "frame-ancestors": ["self"],
 };
 
 const headerOnlyDirectives = [
@@ -155,16 +160,18 @@ export function strictCsp(options: StrictCspOptions = {}): StrictCsp {
     ...headerOnlyDirectives,
     ...(reportPath != null ? [`report-uri ${reportPath}`, "report-to csp-endpoint"] : []),
   ].join("; ");
-  const customHeaders: Array<{ header: string; value: string; override: true }> = [
-    { header: "Content-Security-Policy", value, override: true },
-  ];
-  if (reportPath != null) {
-    customHeaders.push({
-      header: "Reporting-Endpoints",
-      value: `csp-endpoint="${reportPath}"`,
-      override: true,
-    });
-  }
+  const customHeadersBehavior =
+    reportPath != null
+      ? {
+          customHeaders: [
+            {
+              header: "Reporting-Endpoints",
+              value: `csp-endpoint="${reportPath}"`,
+              override: true,
+            } as const,
+          ],
+        }
+      : undefined;
 
   return {
     csp: {
@@ -174,9 +181,12 @@ export function strictCsp(options: StrictCspOptions = {}): StrictCsp {
     headers: {
       value,
       securityHeadersBehavior: {
-        contentSecurityPolicy: { contentSecurityPolicy: value, override: true },
+        // Not overridden: the policy SvelteKit sends with dynamic pages holds the nonces for
+        // `script-src` and `style-src`. CloudFront adds this header only to responses without one
+        // (static files and prerendered pages).
+        contentSecurityPolicy: { contentSecurityPolicy: value, override: false },
       },
-      customHeadersBehavior: { customHeaders },
+      customHeadersBehavior,
     },
   };
 }

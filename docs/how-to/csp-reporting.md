@@ -54,12 +54,13 @@ export const { csp, headers } = strictCsp({ reportPath: "/_csp-report" });
 import { ResponseHeadersPolicy } from "aws-cdk-lib/aws-cloudfront";
 
 const responseHeadersPolicy = new ResponseHeadersPolicy(this, "Headers", {
+  securityHeadersBehavior: headers.securityHeadersBehavior,
   customHeadersBehavior: headers.customHeadersBehavior,
 });
 new SvelteKit(this, "Site", { runtime: "node", responseHeadersPolicy, cspReporting: true });
 ```
 
-Use `customHeadersBehavior`, not `securityHeadersBehavior`: only the former carries the `Reporting-Endpoints` header.
+Pass both: `securityHeadersBehavior` carries the policy with `report-uri` and `report-to`, and `customHeadersBehavior` carries the `Reporting-Endpoints` header. CloudFront does not accept `Content-Security-Policy` as a custom header.
 
 Without `strictCsp()`, add these yourself:
 
