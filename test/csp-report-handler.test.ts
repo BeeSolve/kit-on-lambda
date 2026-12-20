@@ -1,16 +1,15 @@
 import { describe, expect, it } from "bun:test";
+import process from "node:process";
 
 import type { UpdateItemCommand } from "@aws-sdk/client-dynamodb";
 import type { APIGatewayProxyEventV2 } from "aws-lambda";
 
-import {
-  createHandler,
-  dynamoStore,
-  toBlockedUri,
-  toDocumentPath,
-  toKey,
-} from "../files/csp-report/handler.js";
 import type { Violation } from "../files/csp-report/handler.js";
+
+process.env.ORIGIN_TOKEN = "test-origin-token";
+
+const { createHandler, dynamoStore, toBlockedUri, toDocumentPath, toKey } =
+  await import("../files/csp-report/handler.js");
 
 const now = Date.UTC(2026, 0, 1, 12, 0, 0);
 

@@ -32,6 +32,10 @@ void mock.module("@sveltejs/kit/node", () => ({ createReadableStream: () => {} }
 
 const { handler } = await import("./handler.js");
 
+function loadFresh(tag: string): Promise<{ handler: typeof handler }> {
+  return import(`./handler.js?${tag}`);
+}
+
 function makeV1Event(overrides: Partial<APIGatewayProxyEvent> = {}): APIGatewayProxyEvent {
   return {
     httpMethod: "GET",
@@ -122,6 +126,7 @@ describe("node handler", () => {
   });
 
   afterEach(() => {
+    delete process.env.KIT_ON_LAMBDA_CUSTOM_ORIGIN;
     if (originalToken == null) {
       delete process.env.ORIGIN_TOKEN;
       return;
@@ -313,15 +318,44 @@ describe("node handler", () => {
       expect(mockRespond).not.toHaveBeenCalled();
     });
 
-    it("passes requests through when ORIGIN_TOKEN is not configured", async () => {
-      delete process.env.ORIGIN_TOKEN;
+    it("passes requests with a matching origin token", async () => {
+      const result = asV2Result(await handler(makeV2Event(), makeContext()));
 
+      expect(result.statusCode).toBe(200);
+      expect(mockRespond).toHaveBeenCalled();
+    });
+
+    it("passes requests through when ORIGIN_TOKEN is unset and the custom origin marker is set", async () => {
+      delete process.env.ORIGIN_TOKEN;
+      process.env.KIT_ON_LAMBDA_CUSTOM_ORIGIN = "true";
+
+      const { handler: customOriginHandler } = await loadFresh("custom-origin");
       const result = asV2Result(
-        await handler(makeV2Event({ headers: { host: "example.com" } }), makeContext()),
+        await customOriginHandler(makeV2Event({ headers: { host: "example.com" } }), makeContext()),
       );
 
       expect(result.statusCode).toBe(200);
       expect(mockRespond).toHaveBeenCalled();
+    });
+
+    it("enforces ORIGIN_TOKEN when both ORIGIN_TOKEN and the custom origin marker are set", async () => {
+      process.env.KIT_ON_LAMBDA_CUSTOM_ORIGIN = "true";
+
+      const { handler: protectedHandler } = await loadFresh("custom-origin-protected");
+      const result = asV2Result(
+        await protectedHandler(makeV2Event({ headers: { host: "example.com" } }), makeContext()),
+      );
+
+      expect(result.statusCode).toBe(403);
+      expect(mockRespond).not.toHaveBeenCalled();
+    });
+
+    it("throws at init when ORIGIN_TOKEN and the custom origin marker are both unset", async () => {
+      delete process.env.ORIGIN_TOKEN;
+
+      const error = await loadFresh("no-token").catch((caught: unknown) => caught);
+
+      expect(String(error)).toContain("ORIGIN_TOKEN");
     });
   });
 });

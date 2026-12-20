@@ -34,25 +34,28 @@ function definedEnv(env: NodeJS.ProcessEnv): Record<string, string> {
   return Object.fromEntries(entries);
 }
 
-export const handler = keptActive(
-  protectHandler(async function respond(
-    event: APIGatewayProxyEvent | APIGatewayProxyEventV2,
-    context: Context,
-  ): Promise<APIGatewayProxyResult | APIGatewayProxyResultV2> {
-    const request = awsRequest(event);
+const unprotected =
+  process.env.KIT_ON_LAMBDA_CUSTOM_ORIGIN === "true" && (process.env.ORIGIN_TOKEN ?? "") === "";
 
-    return runWithAwsContext(event, context, async () => {
-      const response = await server.respond(request, {
-        getClientAddress() {
-          return request.headers.get("x-forwarded-for") ?? "";
-        },
-      });
+async function respond(
+  event: APIGatewayProxyEvent | APIGatewayProxyEventV2,
+  context: Context,
+): Promise<APIGatewayProxyResult | APIGatewayProxyResultV2> {
+  const request = awsRequest(event);
 
-      return {
-        statusCode: response.status,
-        ...awsResponseHeaders(response, isAPIGatewayProxyEvent(event) ? "v1" : "v2"),
-        ...(await awsResponseBody(response)),
-      };
+  return runWithAwsContext(event, context, async () => {
+    const response = await server.respond(request, {
+      getClientAddress() {
+        return request.headers.get("x-forwarded-for") ?? "";
+      },
     });
-  }),
-);
+
+    return {
+      statusCode: response.status,
+      ...awsResponseHeaders(response, isAPIGatewayProxyEvent(event) ? "v1" : "v2"),
+      ...(await awsResponseBody(response)),
+    };
+  });
+}
+
+export const handler = keptActive(unprotected ? respond : protectHandler(respond));

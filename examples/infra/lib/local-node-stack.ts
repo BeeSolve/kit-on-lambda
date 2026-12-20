@@ -15,7 +15,7 @@ export class LocalNodeStack extends Stack {
       code: Code.fromAsset(join(buildDir, "server")),
       memorySize: 1024,
       timeout: Duration.seconds(10),
-      environment: { ORIGIN_TOKEN: "" },
+      environment: { KIT_ON_LAMBDA_CUSTOM_ORIGIN: "true" },
     });
 
     const url = fn.addFunctionUrl({ authType: FunctionUrlAuthType.NONE });
