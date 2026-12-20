@@ -404,6 +404,8 @@ const { handler, distribution } = new SvelteKit(stack, "SvelteKit", {
 
 The `SvelteKit` construct uses a Function URL as the CloudFront origin by default. You can replace it with any origin by providing a `toDefaultOrigin` factory function.
 
+The default origin sets `ORIGIN_TOKEN` on the handler, which then rejects requests without the matching `x-origin-token` header. With a custom `toDefaultOrigin`, the construct sets `KIT_ON_LAMBDA_CUSTOM_ORIGIN=true` instead, and the handler passes requests through when `ORIGIN_TOKEN` is unset. If your origin sets `ORIGIN_TOKEN` itself (for example `protectedFunctionUrlOrigin`), the token is still enforced. With neither variable set, the handler throws at cold start. See [Custom Origins](./docs/how-to/custom-origins.md).
+
 ### HTTP API Gateway origin
 
 Use this when you need a Lambda authorizer at the gateway level (e.g., for session validation). Response streaming is not available with HTTP API Gateway — the Lambda always uses the buffered handler.

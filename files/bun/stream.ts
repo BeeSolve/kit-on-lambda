@@ -19,14 +19,17 @@ function definedEnv(env: NodeJS.ProcessEnv): Record<string, string> {
   return Object.fromEntries(entries);
 }
 
+const unprotected =
+  process.env.KIT_ON_LAMBDA_CUSTOM_ORIGIN === "true" && (process.env.ORIGIN_TOKEN ?? "") === "";
+
+async function respond(request: Request): Promise<Response> {
+  return server.respond(request, {
+    getClientAddress() {
+      return request.headers.get("x-forwarded-for") ?? "";
+    },
+  });
+}
+
 export const handler = keptActiveStreaming(
-  asResponseStreamHandler(
-    protectFetch(async (request: Request) => {
-      return server.respond(request, {
-        getClientAddress() {
-          return request.headers.get("x-forwarded-for") ?? "";
-        },
-      });
-    }),
-  ),
+  asResponseStreamHandler(unprotected ? respond : protectFetch(respond)),
 );

@@ -37,6 +37,25 @@ new SvelteKit(this, "App", {
 });
 ```
 
+## Origin protection
+
+The handler checks the `x-origin-token` header against the `ORIGIN_TOKEN` environment variable
+and answers 403 on a mismatch.
+
+| `ORIGIN_TOKEN` | `KIT_ON_LAMBDA_CUSTOM_ORIGIN` | Behavior                                    |
+| -------------- | ----------------------------- | ------------------------------------------- |
+| set            | any                           | Token enforced                              |
+| unset          | `true`                        | Requests pass through without a token check |
+| unset          | unset                         | The handler throws at cold start            |
+
+The default Function URL origin sets `ORIGIN_TOKEN`. When you pass `toDefaultOrigin`, the
+construct sets `KIT_ON_LAMBDA_CUSTOM_ORIGIN=true` on the handler, so an origin such as API
+Gateway works without a token. If your origin sets `ORIGIN_TOKEN` itself, for example with
+`protectedFunctionUrlOrigin` from `@beesolve/lambda-function-url-protection`, the token stays
+enforced. A custom origin that does not enforce a token must restrict access some other way,
+such as an API Gateway authorizer. If you deploy the handler outside the construct without a
+token, set `KIT_ON_LAMBDA_CUSTOM_ORIGIN=true` yourself.
+
 ## Common Pitfalls
 
 - **`defaultBehavior` is managed internally.** You can override other distribution

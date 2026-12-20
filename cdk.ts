@@ -91,6 +91,10 @@ type BaseProps = {
    * The construct passes `handler` and `invokeMode` to this function internally.
    * Override this to use a custom origin (e.g., HTTP API Gateway).
    *
+   * When set, the construct sets `KIT_ON_LAMBDA_CUSTOM_ORIGIN=true` on the handler. The handler
+   * then skips origin-token enforcement unless the origin sets `ORIGIN_TOKEN` itself (for example
+   * by using `protectedFunctionUrlOrigin`).
+   *
    * @default Function URL origin with secret-based origin token.
    */
   readonly toDefaultOrigin?: (props: {
@@ -164,6 +168,9 @@ export class SvelteKit extends Construct {
     } = props;
 
     const handler = this.toHandler(props, buildDirectory);
+    if (props.toDefaultOrigin != null) {
+      handler.addEnvironment("KIT_ON_LAMBDA_CUSTOM_ORIGIN", "true");
+    }
 
     const warmer = props.warmer ?? new LambdaKeepActive(this, "KeepActive");
     warmer.keepActive(handler);

@@ -14,12 +14,12 @@ package exposes four entry points: the default esbuild/Node adapter, `kit-on-lam
 
 ## How-To Guides
 
-| Guide                                               | Description                                                                                                           |
-| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| [Getting Started](./docs/how-to/getting-started.md) | Wire the adapter into `vite.config.ts` and deploy with the `SvelteKit` CDK construct                                  |
-| [Custom Origins](./docs/how-to/custom-origins.md)   | Override the default CloudFront origin via `toDefaultOrigin` (e.g. HTTP API Gateway)                                  |
-| [Strict CSP](./docs/how-to/strict-csp.md)           | Use `strictCsp()`, add `frame-ancestors` via CloudFront headers, verify the build, and convert the `app.html` wrapper |
-| [CSP Reporting](./docs/how-to/csp-reporting.md)     | Opt in to `cspReporting` to collect `report-uri` and `report-to` reports, aggregated in DynamoDB with a dashboard     |
+| Guide                                               | Description                                                                                                                  |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| [Getting Started](./docs/how-to/getting-started.md) | Wire the adapter into `vite.config.ts` and deploy with the `SvelteKit` CDK construct                                         |
+| [Custom Origins](./docs/how-to/custom-origins.md)   | Override the default CloudFront origin via `toDefaultOrigin` (e.g. HTTP API Gateway) and how origin-token protection behaves |
+| [Strict CSP](./docs/how-to/strict-csp.md)           | Use `strictCsp()`, add `frame-ancestors` via CloudFront headers, verify the build, and convert the `app.html` wrapper        |
+| [CSP Reporting](./docs/how-to/csp-reporting.md)     | Opt in to `cspReporting` to collect `report-uri` and `report-to` reports, aggregated in DynamoDB with a dashboard            |
 
 ## Adapter Options
 

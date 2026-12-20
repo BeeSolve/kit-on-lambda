@@ -365,3 +365,43 @@ describe("SvelteKit with toDefaultOrigin (HTTP API Gateway)", () => {
     expect(site.handler).toBeDefined();
   });
 });
+
+describe("SvelteKit origin protection environment", () => {
+  function handlerEnvironment(template: Template): Record<string, unknown> {
+    const environments: Array<Record<string, unknown>> = [];
+    for (const fn of Object.values(template.findResources("AWS::Lambda::Function"))) {
+      const variables: unknown = fn.Properties.Environment?.Variables;
+      if (variables == null || typeof variables !== "object") continue;
+      if ("ORIGIN_TOKEN" in variables || "KIT_ON_LAMBDA_CUSTOM_ORIGIN" in variables) {
+        environments.push({ ...variables });
+      }
+    }
+    expect(environments.length).toBe(1);
+    return environments[0] ?? {};
+  }
+
+  it("sets ORIGIN_TOKEN and no custom origin marker with the default origin", () => {
+    const stack = new Stack(new App(), "Test");
+
+    new SvelteKit(stack, "Site", { runtime: "node", buildDirectory });
+
+    const environment = handlerEnvironment(Template.fromStack(stack));
+    expect(environment.ORIGIN_TOKEN).toBeDefined();
+    expect(environment.KIT_ON_LAMBDA_CUSTOM_ORIGIN).toBeUndefined();
+  });
+
+  it("sets the custom origin marker and no ORIGIN_TOKEN with a custom toDefaultOrigin", () => {
+    const stack = new Stack(new App(), "Test");
+
+    new SvelteKit(stack, "Site", {
+      runtime: "node",
+      invokeMode: InvokeMode.BUFFERED,
+      buildDirectory,
+      toDefaultOrigin: () => new HttpOrigin("example.execute-api.us-east-1.amazonaws.com"),
+    });
+
+    const environment = handlerEnvironment(Template.fromStack(stack));
+    expect(environment.KIT_ON_LAMBDA_CUSTOM_ORIGIN).toBe("true");
+    expect(environment.ORIGIN_TOKEN).toBeUndefined();
+  });
+});
