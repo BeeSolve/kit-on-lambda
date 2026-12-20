@@ -38,6 +38,12 @@
       "Resource": "*"
     },
     {
+      "Sid": "LogsCleanup",
+      "Effect": "Allow",
+      "Action": ["logs:DescribeLogGroups", "logs:DeleteLogGroup"],
+      "Resource": "*"
+    },
+    {
       "Sid": "SecretsManager",
       "Effect": "Allow",
       "Action": ["secretsmanager:*"],
