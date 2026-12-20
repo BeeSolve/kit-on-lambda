@@ -6,6 +6,7 @@ import { App } from "aws-cdk-lib";
 import { BasicBunNodeStack } from "../lib/basic-bun-node-stack.js";
 import { BasicEsbNodeStack } from "../lib/basic-esb-node-stack.js";
 import { BasicHttpApiNodeStack } from "../lib/basic-httpapi-node-stack.js";
+import { CspReportingStack } from "../lib/csp-reporting-stack.js";
 import { LocalNodeStack } from "../lib/local-node-stack.js";
 import { StreamingBunBunStack } from "../lib/streaming-bun-bun-stack.js";
 
@@ -28,4 +29,5 @@ if (process.env.LOCAL_INTEG) {
   new BasicBunNodeStack(app, `KitOnLambdaInteg-BunNode-${ts}`, { env });
   new BasicHttpApiNodeStack(app, `KitOnLambdaInteg-HttpApiNode-${ts}`, { env });
   new StreamingBunBunStack(app, `KitOnLambdaInteg-BunBun-${ts}`, { env });
+  new CspReportingStack(app, `KitOnLambdaInteg-CspReporting-${ts}`, { env });
 }

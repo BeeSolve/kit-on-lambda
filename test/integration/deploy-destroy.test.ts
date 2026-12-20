@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { buildApp, cdkDeploy, cdkDestroy, infraDir } from "./helpers.js";
+import { awsCli, buildApp, cdkDeploy, cdkDestroy, infraDir } from "./helpers.js";
 
 const runInteg = process.env.RUN_AWS_INTEG === "1";
 
@@ -19,6 +19,9 @@ interface StackOutputs {
   BunNodeUrl: string;
   HttpApiNodeUrl: string;
   BunBunUrl: string;
+  CspUrl: string;
+  CspFunctionName: string;
+  CspTableName: string;
 }
 
 let outputs: StackOutputs;
@@ -39,6 +42,9 @@ if (runInteg) {
         BunNodeUrl: raw[`KitOnLambdaInteg-BunNode-${ts}`].DistributionUrl,
         HttpApiNodeUrl: raw[`KitOnLambdaInteg-HttpApiNode-${ts}`].DistributionUrl,
         BunBunUrl: raw[`KitOnLambdaInteg-BunBun-${ts}`].DistributionUrl,
+        CspUrl: raw[`KitOnLambdaInteg-CspReporting-${ts}`].DistributionUrl,
+        CspFunctionName: raw[`KitOnLambdaInteg-CspReporting-${ts}`].ReportFunctionName,
+        CspTableName: raw[`KitOnLambdaInteg-CspReporting-${ts}`].ReportTableName,
       };
     },
     30 * 60 * 1000,
@@ -107,6 +113,7 @@ basicSuite("Config 1: esbuild + Node.js", () => outputs.EsbNodeUrl);
 basicSuite("Config 2: bun bundler + Node.js", () => outputs.BunNodeUrl);
 basicSuite("Config 3: bun bundler + Bun", () => outputs.BunBunUrl);
 basicSuite("Config 4: HTTP API Gateway + Node.js", () => outputs.HttpApiNodeUrl);
+basicSuite("Config 5: CSP reporting + Node.js", () => outputs.CspUrl);
 
 describeInteg("Config 3: streaming-specific", () => {
   test("large payload (>6 MB) is returned without error", async () => {
@@ -115,4 +122,162 @@ describeInteg("Config 3: streaming-specific", () => {
     const body = await res.text();
     expect(body.length).toBeGreaterThan(6 * 1024 * 1024);
   });
+});
+
+type DynamoItem = {
+  pk: { S: string };
+  hits: { N: string };
+  directive: { S: string };
+  blockedUri: { S: string };
+  disposition: { S: string };
+  documentPath: { S: string };
+  expiresAt: { N: string };
+};
+
+function scanItems(tableName: string, documentPath: string): Array<DynamoItem> {
+  const result = awsCli([
+    "dynamodb",
+    "scan",
+    "--table-name",
+    tableName,
+    "--consistent-read",
+    "--filter-expression",
+    "documentPath = :p",
+    "--expression-attribute-values",
+    JSON.stringify({ ":p": { S: documentPath } }),
+  ]);
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- shape of the DynamoDB scan response
+  return (result as { Items: Array<DynamoItem> }).Items;
+}
+
+describeInteg("Config 5: CSP reporting", () => {
+  const documentPath = `/integ-${ts}`;
+  const cspReport = JSON.stringify({
+    "csp-report": {
+      "document-uri": `https://example.com${documentPath}?secret=1#frag`,
+      "blocked-uri": "https://evil.example.net/a.js?token=abc",
+      "effective-directive": "script-src-elem",
+      disposition: "enforce",
+    },
+  });
+  const reportsJson = JSON.stringify([
+    {
+      type: "csp-violation",
+      url: `https://example.com${documentPath}`,
+      body: {
+        documentURL: `https://example.com${documentPath}`,
+        blockedURL: "inline",
+        effectiveDirective: "style-src-elem",
+        disposition: "report",
+      },
+    },
+  ]);
+
+  function post(contentType: string, body: string, url = `${outputs.CspUrl}/_csp-report`) {
+    return fetch(url, { method: "POST", headers: { "content-type": contentType }, body });
+  }
+
+  test("SSR page keeps the nonce policy and reports to the endpoint", async () => {
+    const res = await fetch(outputs.CspUrl);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("reporting-endpoints")).toBe('csp-endpoint="/_csp-report"');
+    const csp = res.headers.get("content-security-policy") ?? "";
+    // The policy comes from SvelteKit. CloudFront must not replace it with its header-only policy.
+    expect(csp).toMatch(/script-src 'self' 'nonce-[^']+'/);
+    expect(csp).toContain("report-uri /_csp-report");
+    expect(csp).toContain("frame-ancestors 'self'");
+    expect(csp).not.toMatch(/unsafe-/);
+    expect(await res.text()).toMatch(/<script nonce="/);
+  });
+
+  test("prerendered page has a meta policy and the header-only policy from CloudFront", async () => {
+    const res = await fetch(`${outputs.CspUrl}/prerendered.html`);
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    const meta = /<meta http-equiv="content-security-policy" content="([^"]*)"/.exec(html);
+    expect(meta).not.toBeNull();
+    expect(meta?.[1]).toMatch(/script-src 'self' 'sha256-/);
+    expect(meta?.[1]).not.toMatch(/unsafe-|report-uri|frame-ancestors/);
+    expect(res.headers.get("reporting-endpoints")).toBe('csp-endpoint="/_csp-report"');
+    const csp = res.headers.get("content-security-policy") ?? "";
+    expect(csp).toContain("frame-ancestors 'self'");
+    expect(csp).toContain("report-uri /_csp-report");
+    expect(csp).toContain("report-to csp-endpoint");
+  });
+
+  test("accepts application/csp-report and application/reports+json with 204", async () => {
+    expect((await post("application/csp-report", cspReport)).status).toBe(204);
+    expect((await post("application/csp-report", cspReport)).status).toBe(204);
+    expect((await post("application/reports+json", reportsJson)).status).toBe(204);
+    expect((await post("application/csp-report; charset=utf-8", cspReport)).status).toBe(204);
+  });
+
+  test("rejects a wrong method, content type, malformed JSON and oversized bodies", async () => {
+    const url = `${outputs.CspUrl}/_csp-report`;
+    expect((await fetch(url)).status).toBe(405);
+    expect((await fetch(url, { method: "PUT", body: cspReport })).status).toBe(405);
+    expect((await post("application/json", cspReport)).status).toBe(415);
+    expect((await post("application/csp-report", "{not json")).status).toBe(400);
+    expect((await post("application/csp-report", "x".repeat(9000))).status).toBe(413);
+  });
+
+  test("Function URL cannot be called directly", async () => {
+    const config = awsCli([
+      "lambda",
+      "get-function-url-config",
+      "--function-name",
+      outputs.CspFunctionName,
+    ]);
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- shape of the Lambda response
+    const { FunctionUrl } = config as { FunctionUrl: string };
+    const res = await fetch(FunctionUrl, {
+      method: "POST",
+      headers: { "content-type": "application/csp-report" },
+      body: cspReport,
+    });
+    expect([401, 403]).toContain(res.status);
+  });
+
+  test("DynamoDB holds aggregated items without host, query or fragment", async () => {
+    const items = scanItems(outputs.CspTableName, documentPath);
+    expect(items.length).toBe(2);
+
+    const script = items.find((item) => item.directive.S === "script-src-elem");
+    expect(script?.blockedUri.S).toBe("https://evil.example.net");
+    expect(script?.disposition.S).toBe("enforce");
+    // Three identical reports in this process (one with a charset suffix) increment one item.
+    // The per-instance key budget does not drop repeats of a key it already holds.
+    expect(Number(script?.hits.N)).toBe(3);
+    expect(Number(script?.expiresAt.N)).toBeGreaterThan(Date.now() / 1000);
+
+    const style = items.find((item) => item.directive.S === "style-src-elem");
+    expect(style?.blockedUri.S).toBe("inline");
+    expect(style?.disposition.S).toBe("report");
+    expect(Number(style?.hits.N)).toBe(1);
+  });
+
+  test(
+    "EMF metrics appear in CloudWatch",
+    async () => {
+      const deadline = Date.now() + 8 * 60 * 1000;
+      let found = false;
+      while (Date.now() < deadline && !found) {
+        const result = awsCli([
+          "cloudwatch",
+          "list-metrics",
+          "--namespace",
+          "KitOnLambda/Csp",
+          "--metric-name",
+          "ViolationCount",
+        ]);
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- shape of the CloudWatch response
+        const { Metrics } = result as { Metrics: Array<{ Dimensions: Array<{ Value: string }> }> };
+        const values = Metrics.flatMap((metric) => metric.Dimensions.map((d) => d.Value));
+        found = values.includes("script-src-elem") && values.includes("style-src-elem");
+        if (!found) await Bun.sleep(15_000);
+      }
+      expect(found).toBe(true);
+    },
+    10 * 60 * 1000,
+  );
 });
