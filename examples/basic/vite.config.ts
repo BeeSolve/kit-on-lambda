@@ -11,5 +11,11 @@ const adapter =
     : (await import("kit-on-lambda")).default({ out });
 
 export default defineConfig(async () => ({
-  plugins: [await sveltekit({ adapter, csp: strictCsp().csp, inlineStyleThreshold: 0 })],
+  plugins: [
+    await sveltekit({
+      adapter,
+      csp: strictCsp({ reportPath: "/_csp-report" }).csp,
+      inlineStyleThreshold: 0,
+    }),
+  ],
 }));

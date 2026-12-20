@@ -18,7 +18,8 @@ for stack in $stacks; do
   case "$stack" in
     KitOnLambdaInteg-*)
       echo "Destroying $stack"
-      (cd "$INFRA_DIR" && bunx cdk destroy "$stack" --force)
+      # examples/infra/bin/app.ts derives stack names from INTEG_TIMESTAMP, the last name segment.
+      (cd "$INFRA_DIR" && INTEG_TIMESTAMP="${stack##*-}" bunx cdk destroy "$stack" --force)
       ;;
   esac
 done

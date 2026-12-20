@@ -132,3 +132,14 @@ export function cdkDestroy(timestamp: string) {
     stdio: "inherit",
   });
 }
+
+/**
+ * Runs the AWS CLI and returns parsed JSON output (or `undefined` for empty output).
+ */
+export function awsCli(args: Array<string>): unknown {
+  const result = spawnSync("aws", [...args, "--output", "json"], { encoding: "utf8" });
+  if (result.status !== 0) {
+    throw new Error(`aws ${args.join(" ")} failed: ${result.stderr}`);
+  }
+  return result.stdout.trim() === "" ? undefined : JSON.parse(result.stdout);
+}

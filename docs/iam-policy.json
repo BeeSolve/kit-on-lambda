@@ -32,6 +32,12 @@
       "Resource": "*"
     },
     {
+      "Sid": "CspReporting",
+      "Effect": "Allow",
+      "Action": ["dynamodb:*", "cloudwatch:*"],
+      "Resource": "*"
+    },
+    {
       "Sid": "SecretsManager",
       "Effect": "Allow",
       "Action": ["secretsmanager:*"],
