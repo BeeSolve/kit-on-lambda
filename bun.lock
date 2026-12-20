@@ -5,7 +5,7 @@
     "": {
       "name": "kit-on-lambda",
       "dependencies": {
-        "@beesolve/cdk-constructs": "^1.2.0",
+        "@beesolve/cdk-constructs": "^3.1.0",
         "@beesolve/lambda-bun-runtime": "^4.10500.1",
         "@beesolve/lambda-fetch-api": "^2.1.6",
         "@beesolve/lambda-function-url-protection": "^2.0.0",
@@ -84,7 +84,7 @@
 
     "@aws/lambda-invoke-store": ["@aws/lambda-invoke-store@0.3.0", "", {}, "sha512-sl4Bm6yiMNYrZKkqqDFWN0UfnWhlS8ivKxrYl+6t0gCLrqr8y3B2IqZZbFRkfaVVp7C/baApyh71P+LeE1A2sQ=="],
 
-    "@beesolve/cdk-constructs": ["@beesolve/cdk-constructs@1.2.0", "", { "dependencies": { "@beesolve/helpers": "^1.0.1", "esbuild": "^0.28.2" }, "peerDependencies": { "aws-cdk-lib": "^2.278.0", "constructs": "^10.8.1", "typescript": "^7.0.2" }, "optionalPeers": ["typescript"] }, "sha512-12SxFM3tbiVdM+Zfn2o6d1na0SQt9/wkeo64OI3vocMBpKbOK8K6x0cXe2QiLi8FEa3GRgjrn8rYmINusMcm5Q=="],
+    "@beesolve/cdk-constructs": ["@beesolve/cdk-constructs@3.1.0", "", { "dependencies": { "@beesolve/helpers": "^1.0.1", "esbuild": "^0.28.2" }, "peerDependencies": { "aws-cdk-lib": "^2.278.0", "constructs": "^10.8.1", "typescript": "^7.0.2" }, "optionalPeers": ["typescript"] }, "sha512-yUVxaE7lwk4V+2uxXScrxa3usDcwliggASCAM6QfygCKDvWcLr3Zd9KxSzDdXNeamp6Jt9KK80mybtYPyNH8aQ=="],
 
     "@beesolve/helpers": ["@beesolve/helpers@1.0.1", "", { "dependencies": { "valibot": "^1.5.0" }, "peerDependencies": { "typescript": "^7.0.2" }, "optionalPeers": ["typescript"] }, "sha512-BQrBsowWBzxgz0FHkx7RtPSGjUxtw+g4tUVCvPq3G5X1o7YbHIDAAOj+ijVt+mPoY4mbLbkCa1yhDlr4tGK31g=="],
 
@@ -557,6 +557,8 @@
     "@aws-sdk/client-resource-groups-tagging-api/@aws-sdk/credential-provider-node": ["@aws-sdk/credential-provider-node@3.972.102", "", { "dependencies": { "@aws-sdk/credential-provider-env": "^3.972.88", "@aws-sdk/credential-provider-http": "^3.972.91", "@aws-sdk/credential-provider-ini": "^3.973.35", "@aws-sdk/credential-provider-process": "^3.972.88", "@aws-sdk/credential-provider-sso": "^3.973.32", "@aws-sdk/credential-provider-web-identity": "^3.972.94", "@aws-sdk/types": "^3.975.2", "@smithy/core": "^3.42.0", "@smithy/credential-provider-imds": "^4.6.0", "@smithy/types": "^4.21.0", "tslib": "^2.6.2" } }, "sha512-3DjaZ556SIprdaZKxXgTZVjaBOZluAxdr8/IF4fq18U7bhsdKTYtKJ4hMDNljteX2LFOChcOvbU4BZSqWZYr1A=="],
 
     "@aws-sdk/client-resource-groups-tagging-api/@smithy/core": ["@smithy/core@3.42.0", "", { "dependencies": { "@smithy/types": "^4.21.0", "tslib": "^2.6.2" } }, "sha512-qyh3zXvxCWOLWa6cyQEsyEDDIwUoBExz6cp5Aj2LOwbO3mgrFB8POL0wggbCXRrUt7gRDkgmVH3w2TP/UBiuFA=="],
+
+    "@beesolve/lambda-keep-active/@beesolve/cdk-constructs": ["@beesolve/cdk-constructs@1.2.0", "", { "dependencies": { "@beesolve/helpers": "^1.0.1", "esbuild": "^0.28.2" }, "peerDependencies": { "aws-cdk-lib": "^2.278.0", "constructs": "^10.8.1", "typescript": "^7.0.2" }, "optionalPeers": ["typescript"] }, "sha512-12SxFM3tbiVdM+Zfn2o6d1na0SQt9/wkeo64OI3vocMBpKbOK8K6x0cXe2QiLi8FEa3GRgjrn8rYmINusMcm5Q=="],
 
     "@smithy/credential-provider-imds/@smithy/core": ["@smithy/core@3.42.0", "", { "dependencies": { "@smithy/types": "^4.21.0", "tslib": "^2.6.2" } }, "sha512-qyh3zXvxCWOLWa6cyQEsyEDDIwUoBExz6cp5Aj2LOwbO3mgrFB8POL0wggbCXRrUt7gRDkgmVH3w2TP/UBiuFA=="],
 

@@ -37,6 +37,8 @@ bun i @beesolve/lambda-fetch-api
 
 SvelteKit is deployed to AWS Lambda behind CloudFront. Static assets are served from an S3 bucket.
 
+On deploy, all client files are uploaded before the handler is updated, so new pages never reference a missing file. Files of the build before are kept until the next deploy, so open tabs on it keep loading their chunks, and older files are deleted after the handler and the distribution are updated ([ADR 010](./docs/adr/010-assets-before-handler.md)).
+
 ```mermaid
 graph LR
     Client --> CloudFront
