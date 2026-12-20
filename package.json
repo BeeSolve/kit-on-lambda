@@ -64,7 +64,7 @@
     "integ:local": "LOCAL_INTEG=1 bun test test/integration/local.test.ts"
   },
   "dependencies": {
-    "@beesolve/cdk-constructs": "^1.2.0",
+    "@beesolve/cdk-constructs": "^3.1.0",
     "@beesolve/lambda-bun-runtime": "^4.10500.1",
     "@beesolve/lambda-fetch-api": "^2.1.6",
     "@beesolve/lambda-function-url-protection": "^2.0.0",

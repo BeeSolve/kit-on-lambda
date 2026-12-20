@@ -405,3 +405,75 @@ describe("SvelteKit origin protection environment", () => {
     expect(environment.ORIGIN_TOKEN).toBeUndefined();
   });
 });
+
+describe("SvelteKit asset deployment", () => {
+  type Resources = Record<
+    string,
+    { Type: string; Properties: Record<string, unknown>; DependsOn?: Array<string> }
+  >;
+
+  function synth(): Resources {
+    const directory = mkdtempSync(join(tmpdir(), "kit-on-lambda-assets-"));
+    mkdirSync(join(directory, "server"), { recursive: true });
+    mkdirSync(join(directory, "client", "_app", "immutable", "entry"), { recursive: true });
+    mkdirSync(join(directory, "prerendered"), { recursive: true });
+    writeFileSync(join(directory, "routes.json"), JSON.stringify(["_app/*"]));
+    writeFileSync(join(directory, "server", "handler.js"), "export function handler() {}");
+    writeFileSync(join(directory, "server", "stream.js"), "export function handler() {}");
+    writeFileSync(join(directory, "client", "_app", "immutable", "entry", "app.abc.js"), "");
+    writeFileSync(join(directory, "client", "_app", "version.json"), "{}");
+    writeFileSync(join(directory, "prerendered", "about.html"), "<html></html>");
+
+    const app = new App();
+    const stack = new Stack(app, "Test");
+    new SvelteKit(stack, "Site", { runtime: "node", buildDirectory: directory });
+    const resources: Resources = Template.fromStack(stack).toJSON().Resources;
+    rmSync(directory, { recursive: true, force: true });
+
+    return resources;
+  }
+
+  function findOne(resources: Resources, predicate: (id: string, type: string) => boolean) {
+    const entry = Object.entries(resources).find(([id, resource]) => predicate(id, resource.Type));
+    if (entry == null) throw new Error("resource not found");
+
+    return entry;
+  }
+
+  it("updates the handler only after every asset is uploaded", () => {
+    const resources = synth();
+    const uploads = Object.entries(resources).filter(
+      ([, resource]) => resource.Type === "Custom::CDKBucketDeployment",
+    );
+    const [, handler] = findOne(
+      resources,
+      (id, type) => type === "AWS::Lambda::Function" && id.startsWith("SiteHandler"),
+    );
+
+    expect(uploads.length).toBeGreaterThan(0);
+    for (const [uploadId, upload] of uploads) {
+      expect(handler.DependsOn ?? []).toContain(uploadId);
+      expect(upload.Properties["Prune"]).toBe(false);
+      expect(upload.Properties["DistributionId"]).toBeUndefined();
+    }
+  });
+
+  it("deletes old files and invalidates only after the handler and the distribution", () => {
+    const resources = synth();
+    const [handlerId] = findOne(
+      resources,
+      (id, type) => type === "AWS::Lambda::Function" && id.startsWith("SiteHandler"),
+    );
+    const [distributionId] = findOne(
+      resources,
+      (_, type) => type === "AWS::CloudFront::Distribution",
+    );
+    const [, finalize] = findOne(
+      resources,
+      (_, type) => type === "Custom::BeesolveStagedBucketDeployment",
+    );
+
+    expect(finalize.DependsOn).toEqual(expect.arrayContaining([handlerId, distributionId]));
+    expect(finalize.Properties["DistributionId"]).toEqual({ Ref: distributionId });
+  });
+});

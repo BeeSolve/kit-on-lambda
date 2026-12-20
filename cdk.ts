@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 import type { Nodejs26FunctionProps } from "@beesolve/cdk-constructs";
-import { Nodejs26Function } from "@beesolve/cdk-constructs";
+import { Nodejs26Function, StagedBucketDeployment } from "@beesolve/cdk-constructs";
 import type { BunFunctionProps } from "@beesolve/lambda-bun-runtime";
 import { BunFunction } from "@beesolve/lambda-bun-runtime";
 import { protectedFunctionUrlOrigin } from "@beesolve/lambda-function-url-protection";
@@ -29,7 +29,6 @@ import { S3BucketOrigin } from "aws-cdk-lib/aws-cloudfront-origins";
 import type { Function } from "aws-cdk-lib/aws-lambda";
 import { InvokeMode, LoggingFormat } from "aws-cdk-lib/aws-lambda";
 import { BlockPublicAccess, Bucket, HttpMethods } from "aws-cdk-lib/aws-s3";
-import { BucketDeployment, Source } from "aws-cdk-lib/aws-s3-deployment";
 import { Construct } from "constructs";
 
 import type { CspReportingProps } from "./csp-reporting.js";
@@ -270,25 +269,25 @@ export class SvelteKit extends Construct {
       });
     }
 
-    // The client build is always present. Prerendered pages (if any) are
-    // emitted to a sibling `prerendered/` directory and must be uploaded to the
-    // same bucket so their routes (already registered from `routes.json`) are
-    // served statically. Guard the directory so synth does not fail when no
-    // route is prerendered.
+    // Prerendered pages (if any) are emitted to a sibling `prerendered/` directory and are
+    // uploaded to the same bucket so their routes from `routes.json` are served statically.
     const prerenderedDirectory = `${buildDirectory}/prerendered`;
     const hasPrerendered =
       existsSync(prerenderedDirectory) && readdirSync(prerenderedDirectory).length > 0;
-    const sources = [Source.asset(`${buildDirectory}/client`)];
-    if (hasPrerendered) {
-      sources.push(Source.asset(prerenderedDirectory));
-    }
 
-    new BucketDeployment(this, "Deployment", {
+    // The handler switches to the new build only after its assets are uploaded, and files of
+    // older builds are deleted only after the handler and the distribution are updated.
+    const assets = new StagedBucketDeployment(this, "AssetDeployment", {
       destinationBucket: bucket,
-      sources,
+      sources: [
+        { directory: `${buildDirectory}/client` },
+        ...(hasPrerendered ? [{ directory: prerenderedDirectory }] : []),
+      ],
       distribution,
       memoryLimit: 3008,
     });
+    handler.node.addDependency(assets.upload);
+    assets.finalizeAfter(handler, distribution);
 
     new CfnOutput(this, "CloudFrontDomain", {
       value: distribution.domainName,
