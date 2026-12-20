@@ -1,6 +1,6 @@
 {
   "name": "kit-on-lambda",
-  "version": "2.3.0",
+  "version": "2.3.2",
   "description": "SvelteKit adapter for AWS Lambda for Node.js and Bun runtimes",
   "keywords": [
     "adapter",
@@ -65,7 +65,7 @@
   },
   "dependencies": {
     "@beesolve/cdk-constructs": "^1.2.0",
-    "@beesolve/lambda-bun-runtime": "^4.10500.0",
+    "@beesolve/lambda-bun-runtime": "^4.10500.1",
     "@beesolve/lambda-fetch-api": "^2.1.6",
     "@beesolve/lambda-function-url-protection": "^1.0.2",
     "@beesolve/lambda-keep-active": "^2.3.0"
@@ -91,5 +91,6 @@
     "@sveltejs/kit": "^3.5.2",
     "aws-cdk-lib": "^2.278.0",
     "constructs": "^10.8.1"
-  }
+  },
+  "packageManager": "bun@1.4.5"
 }

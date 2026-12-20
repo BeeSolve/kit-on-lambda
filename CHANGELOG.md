@@ -1,5 +1,17 @@
 # kit-on-lambda
 
+## 2.3.2
+
+### Patch Changes
+
+- 1e28834: Bump `@beesolve/lambda-bun-runtime` to `^4.10500.1`.
+
+## 2.3.1
+
+### Patch Changes
+
+- 793ba45: Bump `@beesolve/lambda-bun-runtime` to `^4.10500.0`. The `bun` runtime now runs on Bun 1.5.0.
+
 ## 2.3.0
 
 ### Minor Changes

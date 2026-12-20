@@ -108,7 +108,7 @@ or `reportOnly`). Apps without a CSP are not checked, so upgrading does not brea
 
 ### 4. Replace the `display: contents` wrapper in `app.html`
 
-The default SvelteKit template wraps the page in an element with an inline style:
+The default template that `sv create` generates (`src/app.html` in the minimal template) wraps the page in an element with an inline style:
 
 ```html
 <div style="display: contents">%sveltekit.body%</div>
@@ -150,9 +150,15 @@ wrapper to a class.
    file that `style-src 'self'` allows. A higher value inlines it into a `<style>`
    element, which SvelteKit has to hash.
 
-Keep the wrapper element and move only the style. SvelteKit hydrates into the parent
-element of its inline bootstrap script (`document.currentScript.parentElement`), and
-that parent must be this `<div>`. If you remove it, the app hydrates into `<body>`.
+Keep the wrapper element and move only the style. There are two reasons:
+
+- SvelteKit hydrates into the parent element of its inline bootstrap script
+  (`document.currentScript.parentElement`), and that parent must be this `<div>`. If you
+  remove it, the app hydrates into `<body>`.
+- The SvelteKit project structure docs say `%sveltekit.body%` "should live inside a
+  `<div>` or other element, rather than directly inside `<body>`, to prevent bugs
+  caused by browser extensions injecting elements that are then destroyed by the
+  hydration process. SvelteKit will warn you in development if this is not the case."
 
 Without `display: contents` the wrapper is a normal block box. Layouts that make
 `<body>` a flex or grid container then see one child (the wrapper) instead of your
