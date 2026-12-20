@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { toKey } from "../../files/csp-report/handler.js";
 import { awsCli, buildApp, cdkDeploy, cdkDestroy, infraDir } from "./helpers.js";
 
 const runInteg = process.env.RUN_AWS_INTEG === "1";
@@ -135,20 +136,20 @@ type DynamoItem = {
   expiresAt: { N: string };
 };
 
-function scanItems(tableName: string, documentPath: string): Array<DynamoItem> {
+function queryItem(tableName: string, key: string): DynamoItem | undefined {
   const result = awsCli([
     "dynamodb",
-    "scan",
+    "query",
     "--table-name",
     tableName,
     "--consistent-read",
-    "--filter-expression",
-    "documentPath = :p",
+    "--key-condition-expression",
+    "pk = :pk",
     "--expression-attribute-values",
-    JSON.stringify({ ":p": { S: documentPath } }),
+    JSON.stringify({ ":pk": { S: key } }),
   ]);
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- shape of the DynamoDB scan response
-  return (result as { Items: Array<DynamoItem> }).Items;
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- shape of the DynamoDB query response
+  return (result as { Items: Array<DynamoItem> }).Items[0];
 }
 
 describeInteg("Config 5: CSP reporting", () => {
@@ -269,10 +270,17 @@ describeInteg("Config 5: CSP reporting", () => {
   });
 
   test("DynamoDB holds aggregated items without host, query or fragment", async () => {
-    const items = scanItems(outputs.CspTableName, documentPath);
-    expect(items.length).toBe(2);
-
-    const script = items.find((item) => item.directive.S === "script-src-elem");
+    const script = queryItem(
+      outputs.CspTableName,
+      toKey({
+        documentPath,
+        directive: "script-src-elem",
+        blockedUri: "https://evil.example.net",
+        disposition: "enforce",
+      }),
+    );
+    expect(script?.documentPath.S).toBe(documentPath);
+    expect(script?.directive.S).toBe("script-src-elem");
     expect(script?.blockedUri.S).toBe("https://evil.example.net");
     expect(script?.disposition.S).toBe("enforce");
     // Three identical reports in this process (one with a charset suffix) increment one item.
@@ -280,7 +288,17 @@ describeInteg("Config 5: CSP reporting", () => {
     expect(Number(script?.hits.N)).toBe(3);
     expect(Number(script?.expiresAt.N)).toBeGreaterThan(Date.now() / 1000);
 
-    const style = items.find((item) => item.directive.S === "style-src-elem");
+    const style = queryItem(
+      outputs.CspTableName,
+      toKey({
+        documentPath,
+        directive: "style-src-elem",
+        blockedUri: "inline",
+        disposition: "report",
+      }),
+    );
+    expect(style?.documentPath.S).toBe(documentPath);
+    expect(style?.directive.S).toBe("style-src-elem");
     expect(style?.blockedUri.S).toBe("inline");
     expect(style?.disposition.S).toBe("report");
     expect(Number(style?.hits.N)).toBe(1);
