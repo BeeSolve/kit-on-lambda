@@ -42,3 +42,7 @@ Use `StagedBucketDeployment` from `@beesolve/cdk-constructs` (its ADR-004):
   An old tab that sees the new version reloads and may still get the old handler for a few
   seconds; it sees the new build on its next check.
 - The construct owns the whole asset bucket and deletes objects it did not upload.
+- CDK's `BucketDeployment` handler role keeps `cloudfront:CreateInvalidation` on the
+  distribution (separate policy). The handler of the deployment from before this change
+  invalidates during its delete, which runs in the cleanup phase of the first deploy after the
+  upgrade.
