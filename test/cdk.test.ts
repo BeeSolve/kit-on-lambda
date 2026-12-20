@@ -476,4 +476,33 @@ describe("SvelteKit asset deployment", () => {
     expect(finalize.DependsOn).toEqual(expect.arrayContaining([handlerId, distributionId]));
     expect(finalize.Properties["DistributionId"]).toEqual({ Ref: distributionId });
   });
+
+  it("lets the asset deployment role invalidate, so the pre-2.4.2 deployment can be deleted", () => {
+    const resources = synth();
+    const [, upload] = findOne(resources, (_, type) => type === "Custom::CDKBucketDeployment");
+    const [distributionId] = findOne(
+      resources,
+      (_, type) => type === "AWS::CloudFront::Distribution",
+    );
+    const [, policy] = findOne(
+      resources,
+      (id, type) =>
+        type === "AWS::IAM::Policy" && id.startsWith("SiteLegacyDeploymentInvalidation"),
+    );
+    const providerId = getAttId(upload.Properties["ServiceToken"]);
+    const [, provider] = findOne(resources, (id) => id === providerId);
+    const roleId = getAttId(provider.Properties["Role"]);
+    const document = JSON.stringify(policy.Properties["PolicyDocument"]);
+
+    expect(policy.Properties["Roles"]).toEqual([{ Ref: roleId }]);
+    expect(document).toContain("cloudfront:CreateInvalidation");
+    expect(document).toContain(distributionId);
+  });
 });
+
+function getAttId(value: unknown): string | undefined {
+  if (value == null || typeof value !== "object" || !("Fn::GetAtt" in value)) return undefined;
+  const getAtt: unknown = value["Fn::GetAtt"];
+
+  return Array.isArray(getAtt) && typeof getAtt[0] === "string" ? getAtt[0] : undefined;
+}

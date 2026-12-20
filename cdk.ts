@@ -7,7 +7,7 @@ import type { BunFunctionProps } from "@beesolve/lambda-bun-runtime";
 import { BunFunction } from "@beesolve/lambda-bun-runtime";
 import { protectedFunctionUrlOrigin } from "@beesolve/lambda-function-url-protection";
 import { LambdaKeepActive } from "@beesolve/lambda-keep-active";
-import { CfnOutput, Duration } from "aws-cdk-lib";
+import { CfnOutput, Duration, Stack } from "aws-cdk-lib";
 import type {
   DistributionProps,
   IResponseHeadersPolicy,
@@ -26,9 +26,11 @@ import {
   ViewerProtocolPolicy,
 } from "aws-cdk-lib/aws-cloudfront";
 import { S3BucketOrigin } from "aws-cdk-lib/aws-cloudfront-origins";
+import { Policy, PolicyStatement } from "aws-cdk-lib/aws-iam";
 import type { Function } from "aws-cdk-lib/aws-lambda";
 import { InvokeMode, LoggingFormat } from "aws-cdk-lib/aws-lambda";
 import { BlockPublicAccess, Bucket, HttpMethods } from "aws-cdk-lib/aws-s3";
+import { BucketDeployment } from "aws-cdk-lib/aws-s3-deployment";
 import { Construct } from "constructs";
 
 import type { CspReportingProps } from "./csp-reporting.js";
@@ -288,6 +290,7 @@ export class SvelteKit extends Construct {
     });
     handler.node.addDependency(assets.upload);
     assets.finalizeAfter(handler, distribution);
+    grantLegacyDeploymentInvalidation({ scope: this, upload: assets.upload, distribution });
 
     new CfnOutput(this, "CloudFrontDomain", {
       value: distribution.domainName,
@@ -323,6 +326,36 @@ export class SvelteKit extends Construct {
 
     assertUnreachable(props);
   };
+}
+
+/**
+ * Before 2.4.2 the assets were deployed by a `BucketDeployment` with `distribution`. CDK's handler
+ * invalidates that distribution even when it deletes the resource, which happens in the cleanup
+ * phase of the first deploy after the upgrade. The upload no longer needs the permission, so
+ * without this policy that delete fails with AccessDenied and CloudFormation retries it for minutes.
+ * A separate policy keeps the upload independent of the distribution, which depends on the handler.
+ */
+function grantLegacyDeploymentInvalidation(props: {
+  readonly scope: Construct;
+  readonly upload: Construct;
+  readonly distribution: Distribution;
+}): void {
+  const roles = props.upload.node.children
+    .filter((child): child is BucketDeployment => child instanceof BucketDeployment)
+    .map((deployment) => deployment.handlerRole);
+  const stack = Stack.of(props.scope);
+
+  new Policy(props.scope, "LegacyDeploymentInvalidation", {
+    roles: [...new Set(roles)],
+    statements: [
+      new PolicyStatement({
+        actions: ["cloudfront:CreateInvalidation", "cloudfront:GetInvalidation"],
+        resources: [
+          `arn:${stack.partition}:cloudfront::${stack.account}:distribution/${props.distribution.distributionId}`,
+        ],
+      }),
+    ],
+  });
 }
 
 function toFunctionUrlOrigin() {
