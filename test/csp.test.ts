@@ -55,11 +55,10 @@ describe("strictCsp", () => {
     expect(headers.value).not.toContain("default-src");
     expect(headers.securityHeadersBehavior.contentSecurityPolicy).toEqual({
       contentSecurityPolicy: headers.value,
-      override: true,
+      override: false,
     });
-    expect(headers.customHeadersBehavior.customHeaders).toEqual([
-      { header: "Content-Security-Policy", value: headers.value, override: true },
-    ]);
+    // CloudFront rejects Content-Security-Policy as a custom header.
+    expect(headers.customHeadersBehavior).toBeUndefined();
   });
 });
 
@@ -70,11 +69,9 @@ describe("strictCsp reportPath", () => {
     expect(csp.directives?.["report-uri"]).toEqual(["/_csp-report"]);
     expect(headers.value).toContain("report-uri /_csp-report");
     expect(headers.value).toContain("report-to csp-endpoint");
-    expect(headers.customHeadersBehavior.customHeaders).toContainEqual({
-      header: "Reporting-Endpoints",
-      value: 'csp-endpoint="/_csp-report"',
-      override: true,
-    });
+    expect(headers.customHeadersBehavior?.customHeaders).toEqual([
+      { header: "Reporting-Endpoints", value: 'csp-endpoint="/_csp-report"', override: true },
+    ]);
   });
 
   it("does not add report directives by default", () => {
@@ -82,7 +79,7 @@ describe("strictCsp reportPath", () => {
 
     expect(csp.directives?.["report-uri"]).toBeUndefined();
     expect(headers.value).not.toContain("report-");
-    expect(headers.customHeadersBehavior.customHeaders).toHaveLength(1);
+    expect(headers.customHeadersBehavior).toBeUndefined();
   });
 
   it("rejects a relative or malformed report path", () => {

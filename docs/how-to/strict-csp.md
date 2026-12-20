@@ -54,7 +54,10 @@ directives as a header. `headers.value` holds `frame-ancestors 'self'`, `base-ur
 `form-action` and `object-src`. It omits `script-src` and `style-src` on purpose:
 the hashes live only in the `<meta>` tag, so a header with those directives would
 block prerendered pages. Browsers enforce every policy they receive, so the header
-and the `<meta>` tag add up.
+and the `<meta>` tag add up. The policy does not override a `Content-Security-Policy`
+header from the origin: dynamic pages keep the nonce policy SvelteKit sends (it includes
+`frame-ancestors 'self'`), and CloudFront adds this header to static files and
+prerendered pages, which have none.
 
 ```ts
 import { ResponseHeadersPolicy } from "aws-cdk-lib/aws-cloudfront";
@@ -72,8 +75,9 @@ new SvelteKit(this, "App", {
 });
 ```
 
-Use `headers.customHeadersBehavior` instead when you already set
-`securityHeadersBehavior`. A response headers policy accepts at most 10 custom headers.
+CloudFront rejects `Content-Security-Policy` as a custom header, so the policy always
+goes through `securityHeadersBehavior`. `headers.customHeadersBehavior` is only set when
+you pass `reportPath` (see [CSP reporting](./csp-reporting.md)).
 
 ### 3. Build and read the verifier output
 
