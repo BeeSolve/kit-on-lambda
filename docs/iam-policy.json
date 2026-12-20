@@ -32,9 +32,15 @@
       "Resource": "*"
     },
     {
-      "Sid": "CspReporting",
+      "Sid": "CspReportingTableQuery",
       "Effect": "Allow",
-      "Action": ["dynamodb:*", "cloudwatch:*"],
+      "Action": ["dynamodb:Query"],
+      "Resource": "arn:aws:dynamodb:*:ACCOUNT_ID:table/KitOnLambdaInteg-*"
+    },
+    {
+      "Sid": "CspReportingMetrics",
+      "Effect": "Allow",
+      "Action": ["cloudwatch:ListMetrics"],
       "Resource": "*"
     },
     {
