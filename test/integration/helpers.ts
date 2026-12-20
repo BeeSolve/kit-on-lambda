@@ -113,7 +113,17 @@ export function buildApp(app: "basic" | "streaming", env: Record<string, string>
 export function cdkDeploy(timestamp: string) {
   const result = spawnSync(
     "bunx",
-    ["cdk", "deploy", "--all", "--require-approval", "never", "--outputs-file", "outputs.json"],
+    [
+      "cdk",
+      "deploy",
+      "--all",
+      "--concurrency",
+      "5",
+      "--require-approval",
+      "never",
+      "--outputs-file",
+      "outputs.json",
+    ],
     {
       cwd: infraDir,
       env: { ...process.env, INTEG_TIMESTAMP: timestamp },
