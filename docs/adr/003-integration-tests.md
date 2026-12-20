@@ -17,7 +17,7 @@ Unit tests cover individual handlers but cannot verify end-to-end behaviour: Clo
 
 Deploy real CDK stacks on every CI run and tear them down afterwards. Stack names include a timestamp (`KitOnLambdaInteg-<Config>-<ts>`) to prevent collisions between concurrent runs.
 
-`bun:test` orchestrates the full cycle: `beforeAll` builds all apps and runs `cdk deploy --all`; `afterAll` runs `cdk destroy --all`. An `if: always()` cleanup step in the workflow plus `scripts/integ-cleanup.sh` destroy any orphaned stacks left by interrupted runs.
+`bun:test` orchestrates the full cycle: `beforeAll` builds all apps and runs `cdk deploy --all`; `afterAll` runs `cdk destroy --all`. An `if: always()` cleanup step in the workflow plus `scripts/integ-cleanup.sh` destroy any orphaned stacks left by interrupted runs. The script then deletes the retained `kitonlambdainteg-*` asset buckets and `/aws/lambda/KitOnLambdaInteg-*` log groups that `cdk destroy` leaves behind, unless an integration stack still exists.
 
 Tests are gated behind `RUN_AWS_INTEG=1` so the file is importable without triggering deploys. The GitHub Actions workflow (`concurrency.cancel-in-progress: false`) ensures a deploy is never orphaned by a superseding push.
 
