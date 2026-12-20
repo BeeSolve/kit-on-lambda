@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { awsCli, buildApp, cdkDeploy, cdkDestroy, infraDir } from "./helpers.js";
@@ -221,7 +222,31 @@ describeInteg("Config 5: CSP reporting", () => {
     expect((await post("application/csp-report", "x".repeat(9000))).status).toBe(413);
   });
 
-  test("Function URL cannot be called directly", async () => {
+  test("Function URL rejects requests without the origin token", async () => {
+    // The handler is wrapped in protectHandler. Invoking it with a request that lacks the
+    // origin token header is the same check the Function URL runs, without a network path.
+    const outFile = join(tmpdir(), `csp-direct-${ts}.json`);
+    awsCli([
+      "lambda",
+      "invoke",
+      "--function-name",
+      outputs.CspFunctionName,
+      "--cli-binary-format",
+      "raw-in-base64-out",
+      "--payload",
+      JSON.stringify({
+        version: "2.0",
+        rawPath: "/_csp-report",
+        headers: { "content-type": "application/csp-report" },
+        requestContext: { http: { method: "POST" } },
+        body: cspReport,
+        isBase64Encoded: false,
+      }),
+      outFile,
+    ]);
+    expect(JSON.parse(readFileSync(outFile, "utf8"))).toMatchObject({ statusCode: 403 });
+
+    // A real HTTP call. Environments whose proxy blocks lambda-url.on.aws hosts cannot run this part.
     const config = awsCli([
       "lambda",
       "get-function-url-config",
@@ -230,12 +255,17 @@ describeInteg("Config 5: CSP reporting", () => {
     ]);
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- shape of the Lambda response
     const { FunctionUrl } = config as { FunctionUrl: string };
-    const res = await fetch(FunctionUrl, {
-      method: "POST",
-      headers: { "content-type": "application/csp-report" },
-      body: cspReport,
-    });
-    expect([401, 403]).toContain(res.status);
+    try {
+      const res = await fetch(FunctionUrl, {
+        method: "POST",
+        headers: { "content-type": "application/csp-report" },
+        body: cspReport,
+      });
+      expect(res.status).toBe(403);
+    } catch (error) {
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- reading the error code of a failed fetch
+      if ((error as { code?: string }).code !== "ERR_PROXY_TUNNEL") throw error;
+    }
   });
 
   test("DynamoDB holds aggregated items without host, query or fragment", async () => {
