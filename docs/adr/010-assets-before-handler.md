@@ -45,4 +45,5 @@ Use `StagedBucketDeployment` from `@beesolve/cdk-constructs` (its ADR-004):
 - CDK's `BucketDeployment` handler role keeps `cloudfront:CreateInvalidation` on the
   distribution (separate policy). The handler of the deployment from before this change
   invalidates during its delete, which runs in the cleanup phase of the first deploy after the
-  upgrade.
+  upgrade. The policy is only needed for that one deploy per stack and is removed in
+  3.0.0, whose release notes ask to upgrade to the latest 2.x and deploy once first.

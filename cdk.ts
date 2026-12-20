@@ -334,6 +334,8 @@ export class SvelteKit extends Construct {
  * phase of the first deploy after the upgrade. The upload no longer needs the permission, so
  * without this policy that delete fails with AccessDenied and CloudFormation retries it for minutes.
  * A separate policy keeps the upload independent of the distribution, which depends on the handler.
+ *
+ * todo: remove in 3.0.0 (release notes: upgrade to the latest 2.x and deploy once before 3.0.0).
  */
 function grantLegacyDeploymentInvalidation(props: {
   readonly scope: Construct;
