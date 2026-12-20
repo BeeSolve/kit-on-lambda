@@ -1,6 +1,6 @@
 {
   "name": "kit-on-lambda",
-  "version": "2.4.2",
+  "version": "2.4.3",
   "description": "SvelteKit adapter for AWS Lambda for Node.js and Bun runtimes",
   "keywords": [
     "adapter",
