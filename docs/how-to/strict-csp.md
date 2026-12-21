@@ -195,4 +195,5 @@ Fix them, or set csp.mode to "warn" in the adapter options.
 
 - [Getting Started](./getting-started.md)
 - [CSP Reporting](./csp-reporting.md)
+- [Report-only CSP](./csp-report-only.md)
 - [SvelteKit CSP configuration](https://svelte.dev/docs/kit/configuration#csp)
