@@ -1,9 +1,17 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, renameSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { awsCli, buildApp, cdkDeploy, cdkDestroy, infraDir } from "./helpers.js";
+import {
+  awsCli,
+  buildApp,
+  cdkDeploy,
+  cdkDestroy,
+  examplesDir,
+  infraDir,
+  kvsAdmin,
+} from "./helpers.js";
 
 // The report handler wraps itself in protectHandler when it loads, which requires ORIGIN_TOKEN.
 // The test only needs toKey, so the import happens after the variable is set.
@@ -29,10 +37,12 @@ interface StackOutputs {
   CspFunctionName: string;
   CspTableName: string;
   CspSiteName: string;
+  KvsAdminFunctionName: string;
 }
 
 let outputs: StackOutputs;
-const ts = Date.now().toString();
+// Set INTEG_TIMESTAMP to reuse stacks of an earlier deploy (cdk deploy is then a quick update).
+const ts = process.env.INTEG_TIMESTAMP ?? Date.now().toString();
 
 if (runInteg) {
   beforeAll(
@@ -53,6 +63,7 @@ if (runInteg) {
         CspFunctionName: raw[`KitOnLambdaInteg-CspReporting-${ts}`].ReportFunctionName,
         CspTableName: raw[`KitOnLambdaInteg-CspReporting-${ts}`].ReportTableName,
         CspSiteName: raw[`KitOnLambdaInteg-CspReporting-${ts}`].ReportSiteName,
+        KvsAdminFunctionName: raw[`KitOnLambdaInteg-CspReporting-${ts}`].KvsAdminFunctionName,
       };
     },
     30 * 60 * 1000,
@@ -374,5 +385,170 @@ describeInteg("Config 5: CSP reporting", () => {
       expect(found).toBe(true);
     },
     10 * 60 * 1000,
+  );
+});
+
+const reportOnlyHeader = "content-security-policy-report-only";
+
+async function fetchHeader(url: string): Promise<string | null> {
+  const res = await fetch(url);
+  await res.arrayBuffer();
+  return res.headers.get(reportOnlyHeader);
+}
+
+/**
+ * Polls until the header of `url` matches `present`. KeyValueStore writes reach the edge
+ * locations within seconds to a few minutes.
+ */
+async function waitForHeader(url: string, present: boolean): Promise<string | null> {
+  const deadline = Date.now() + 5 * 60 * 1000;
+  let value = await fetchHeader(url);
+  while ((value != null) !== present && Date.now() < deadline) {
+    await Bun.sleep(5_000);
+    value = await fetchHeader(url);
+  }
+  expect(value != null).toBe(present);
+  return value;
+}
+
+function metaScriptHashes(html: string): Array<string> {
+  const meta = /<meta http-equiv="content-security-policy" content="([^"]*)"/.exec(html);
+  const scriptSrc = /script-src ([^;]*)/.exec(meta?.[1] ?? "");
+  return scriptSrc?.[1]?.match(/sha256-[A-Za-z0-9+/=]+/g) ?? [];
+}
+
+describeInteg("CSP report-only on prerendered pages", () => {
+  const stackName = () => `KitOnLambdaInteg-CspReporting-${ts}`;
+  const page = () => `${outputs.CspUrl}/prerendered.html`;
+  const admin = (event: Parameters<typeof kvsAdmin>[1]) =>
+    kvsAdmin(outputs.KvsAdminFunctionName, event);
+
+  test(
+    "the prerendered page carries the base policy merged with its own hashes",
+    async () => {
+      const policy = await waitForHeader(page(), true);
+      const res = await fetch(page());
+      const hashes = metaScriptHashes(await res.text());
+
+      expect(hashes.length).toBeGreaterThan(0);
+      for (const hash of hashes) {
+        expect(policy).toContain(`'${hash}'`);
+      }
+      expect(policy).toContain("default-src 'self'");
+      expect(policy).toMatch(/script-src 'self' 'sha256-/);
+      expect(policy).toContain("object-src 'none'");
+      expect(policy).toContain("frame-ancestors 'self'");
+      expect(policy).toContain("report-uri /_csp-report");
+      // The enforcing policy of the response headers policy and the meta tag stay.
+      expect(res.headers.get("content-security-policy")).toContain("report-uri /_csp-report");
+    },
+    6 * 60 * 1000,
+  );
+
+  test("other responses carry no report-only header", async () => {
+    expect(await fetchHeader(outputs.CspUrl)).toBeNull();
+    expect(await fetchHeader(`${outputs.CspUrl}/favicon.png`)).toBeNull();
+    expect(await fetchHeader(`${outputs.CspUrl}/api/hello`)).toBeNull();
+    const report = await fetch(`${outputs.CspUrl}/_csp-report`, { method: "POST" });
+    expect(report.headers.get(reportOnlyHeader)).toBeNull();
+  });
+
+  test(
+    "__flag switches the header off and on",
+    async () => {
+      expect(admin({ op: "list" }).__flag).toBe("on");
+
+      admin({ op: "put", key: "__flag", value: "off" });
+      await waitForHeader(page(), false);
+
+      admin({ op: "put", key: "__flag", value: "on" });
+      await waitForHeader(page(), true);
+    },
+    12 * 60 * 1000,
+  );
+
+  test(
+    "__allow limits the pages that get the header",
+    async () => {
+      admin({ op: "put", key: "__allow", value: JSON.stringify(["/no-such-prefix/"]) });
+      await waitForHeader(page(), false);
+
+      admin({ op: "put", key: "__allow", value: JSON.stringify(["/prerendered"]) });
+      await waitForHeader(page(), true);
+
+      admin({ op: "delete", key: "__allow" });
+      await waitForHeader(page(), true);
+    },
+    12 * 60 * 1000,
+  );
+
+  test("a report-only violation report is accepted and stored", async () => {
+    const documentPath = `/report-only-${ts}`;
+    const res = await fetch(`${outputs.CspUrl}/_csp-report`, {
+      method: "POST",
+      headers: { "content-type": "application/csp-report" },
+      body: JSON.stringify({
+        "csp-report": {
+          "document-uri": `https://example.com${documentPath}`,
+          "blocked-uri": "https://evil.example.net/x.js",
+          "effective-directive": "script-src-elem",
+          "violated-directive": "script-src-elem",
+          disposition: "report",
+        },
+      }),
+    });
+    expect(res.status).toBe(204);
+
+    const item = queryItem(
+      outputs.CspTableName,
+      toKey({
+        documentPath,
+        directive: "script-src-elem",
+        blockedUri: "https://evil.example.net",
+        disposition: "report",
+      }),
+    );
+    expect(item?.disposition.S).toBe("report");
+    expect(Number(item?.hits.N)).toBe(1);
+  });
+
+  test(
+    "a second deployment adds the new page, keeps the previous build and keeps the operator flag",
+    async () => {
+      const routes = join(examplesDir, "basic/src/routes");
+      const from = join(routes, "prerendered");
+      const to = join(routes, "prerendered-two");
+      if (existsSync(to)) throw new Error(`${to} exists`);
+
+      // An operator turned the report-only header off. A deployment must not turn it back on.
+      admin({ op: "put", key: "__flag", value: "off" });
+
+      renameSync(from, to);
+      try {
+        buildApp("basic", { ADAPTER_TYPE: "bun", ADAPTER_OUT: "build-bun" });
+        cdkDeploy(ts, [stackName()]);
+      } finally {
+        renameSync(to, from);
+      }
+
+      const keys = admin({ op: "list" });
+      expect(keys["/prerendered-two.html"]).toMatch(/^sha256-/);
+      // Entry of the previous build, kept until the next deployment.
+      expect(keys["/prerendered.html"]).toMatch(/^sha256-/);
+      expect(keys.__flag).toBe("off");
+      expect(keys.__base).toContain("report-uri /_csp-report");
+
+      const newPage = `${outputs.CspUrl}/prerendered-two.html`;
+      await waitForHeader(newPage, false);
+      admin({ op: "put", key: "__flag", value: "on" });
+      const policy = await waitForHeader(newPage, true);
+      const html = await (await fetch(newPage)).text();
+      const hashes = metaScriptHashes(html);
+      expect(hashes.length).toBeGreaterThan(0);
+      for (const hash of hashes) {
+        expect(policy).toContain(`'${hash}'`);
+      }
+    },
+    40 * 60 * 1000,
   );
 });

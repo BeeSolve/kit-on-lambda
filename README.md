@@ -460,6 +460,7 @@ The construct exposes:
 - `handler` — the Lambda function.
 - `distribution` — the CloudFront distribution.
 - `cspReporting` - the [CSP report endpoint](./docs/how-to/csp-reporting.md) resources when the option is set.
+- `cspReportOnly` - the KeyValueStore (`store`) and CloudFront Function (`function`) of the [report-only CSP](./docs/how-to/csp-report-only.md) when the option is set.
 
 ## Content Security Policy (`kit-on-lambda/csp`)
 
@@ -479,6 +480,10 @@ When `csp` is configured, both adapters check the build output and the app templ
 ### CSP reports
 
 Set `cspReporting: true` on the `SvelteKit` construct to deploy a same-origin `/_csp-report` endpoint. It accepts `report-uri` and `report-to` reports, drops browser extension noise, aggregates violations in DynamoDB (30 days TTL by default), emits CloudWatch metrics and creates a dashboard. The endpoint is guarded by `basicHttpAuthentication` when that is set, it limits writes per instance, and it records unknown directive names as `unknown` so callers cannot create metrics. Metrics carry a `Site` dimension (`siteName`). If you use the `CspReporting` construct on its own, call `addToDistribution`. Pass `strictCsp({ reportPath: "/_csp-report" })` to add the matching directives and `Reporting-Endpoints` header. See [CSP Reporting](./docs/how-to/csp-reporting.md).
+
+### Report-only CSP for prerendered pages
+
+The `<meta>` CSP of a prerendered page cannot report. Set the adapter option `csp.prerenderedReportOnly` (`directives`, `reportUri`, `reportTo`) to write `csp-report-only.json` with a base policy and the script and style hashes of each page, and set `cspReportOnly: true` (or `{ enabled, allowPrefixes }`) on the `SvelteKit` construct. A CloudFront Function on the viewer response then adds `Content-Security-Policy-Report-Only` from a CloudFront KeyValueStore that a custom resource fills on each deployment. Flip the `__flag` key with `aws cloudfront-keyvaluestore put-key` to switch the header off or on in 1 to 2 minutes, no deployment. Only `.html` URLs that reach S3 get the header, and the construct throws when `csp-report-only.json` is missing. See [Report-only CSP](./docs/how-to/csp-report-only.md) and [ADR 012](./docs/adr/012-csp-report-only-kvs.md).
 
 ## Observability (OpenTelemetry tracing)
 

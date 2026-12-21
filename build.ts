@@ -18,7 +18,10 @@ await Promise.all([
     sourcemap: "linked",
     outdir,
   }),
-  cp("files", `${outdir}/files`, { recursive: true }),
+  cp("files", `${outdir}/files`, {
+    recursive: true,
+    filter: (source) => !source.endsWith(".test.ts"),
+  }),
   build({
     entrypoints: ["cdk.ts"],
     external: [
@@ -53,6 +56,21 @@ await build({
 });
 await writeFile(`${outdir}/files/csp-report/package.json`, '{"type":"module"}\n');
 console.timeEnd("csp report handler");
+
+// The sync custom resource of `cspReportOnly` bundles the KeyValueStore client and SigV4a, which
+// the Lambda runtime SDK lacks. Only the S3 client comes from the runtime.
+console.time("csp report only sync");
+await build({
+  entrypoints: ["files/csp-report-only/sync.ts"],
+  external: ["@aws-sdk/client-s3"],
+  target: "node",
+  format: "esm",
+  minify: false,
+  sourcemap: "none",
+  outdir: `${outdir}/files/csp-report-only`,
+});
+await writeFile(`${outdir}/files/csp-report-only/package.json`, '{"type":"module"}\n');
+console.timeEnd("csp report only sync");
 
 console.time("declarations");
 const tsc = Bun.spawn(["tsc", "--project", "tsconfig.declarations.json"], {
