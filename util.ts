@@ -208,6 +208,21 @@ export function hasCspConfigured(builder: {
 }
 
 /**
+ * Mode of the build-time CSP verification. An explicit `mode` always wins. Otherwise the
+ * default is `"fail"`, except when only `reportOnly` directives are configured, which is a
+ * trial policy that should not break the build.
+ */
+export function cspVerificationMode(props: {
+  builder: { config: { csp?: { directives?: object; reportOnly?: object } } };
+  mode?: "fail" | "warn";
+}): "fail" | "warn" {
+  if (props.mode != null) return props.mode;
+  const { csp } = props.builder.config;
+  const enforced = Object.keys(csp?.directives ?? {}).length;
+  return enforced === 0 ? "warn" : "fail";
+}
+
+/**
  * Paths of the SvelteKit app and error templates. Dynamically rendered pages are
  * built from them at runtime, so the CSP verification reads them directly.
  */

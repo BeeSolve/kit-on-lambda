@@ -8,7 +8,7 @@ import type { Builder } from "@sveltejs/kit";
 
 import { reportViolations, verifyCsp } from "../csp-verify.js";
 import adapterEsb from "../esb.js";
-import { hasCspConfigured } from "../util.js";
+import { cspVerificationMode, hasCspConfigured } from "../util.js";
 
 const SCRIPT = "window.__app = 1;";
 const STYLE = "body{margin:0}";
@@ -173,6 +173,81 @@ describe("verifyCsp", () => {
   });
 });
 
+describe("verifyCsp evasion and false positives", () => {
+  test.each([
+    ["decimal entity", `<a href="&#106;avascript:alert(1)">x</a>`],
+    ["hex entity", `<a href="&#x6A;avascript:alert(1)">x</a>`],
+    ["entity tab", `<a href="java&#9;script:alert(1)">x</a>`],
+    ["named newline", `<a href="java&NewLine;script:alert(1)">x</a>`],
+    ["raw tab", `<a href="java\tscript:alert(1)">x</a>`],
+    ["raw newline", `<a href="java\nscript:alert(1)">x</a>`],
+  ])("reports javascript: URLs hidden by %s", async (_name, body) => {
+    write("a.html", page({ body }));
+
+    const violations = await verifyCsp({ directories: [dir] });
+
+    expect(violations.map((v) => v.rule)).toEqual(["javascript-url"]);
+  });
+
+  test.each(["script-src", "script-src-elem"])(
+    "flags data: in %s of the meta policy",
+    async (d) => {
+      write("a.html", page({ meta: `${d} 'self' data:` }));
+
+      const violations = await verifyCsp({ directories: [dir] });
+
+      expect(violations).toMatchObject([{ rule: "unsafe-csp-source", snippet: `${d} data:` }]);
+    },
+  );
+
+  test("allows data: in img-src", async () => {
+    write("a.html", page({ meta: "script-src 'self'; img-src 'self' data:" }));
+
+    expect(await verifyCsp({ directories: [dir] })).toEqual([]);
+  });
+
+  test("ignores markup inside textarea content", async () => {
+    write(
+      "a.html",
+      page({
+        body: `<textarea><script>x()</script><div style="a" onclick="b"></div></textarea>`,
+      }),
+    );
+
+    expect(await verifyCsp({ directories: [dir] })).toEqual([]);
+  });
+
+  test("still checks the textarea tag and markup after it", async () => {
+    write("a.html", page({ body: `<textarea style="a">t</textarea><div onclick="b"></div>` }));
+
+    const violations = await verifyCsp({ directories: [dir] });
+
+    expect(violations.map((v) => v.rule)).toEqual([
+      "inline-style-attribute",
+      "inline-event-handler",
+    ]);
+  });
+
+  test("ignores script text inside an srcdoc attribute", async () => {
+    write(
+      "a.html",
+      page({
+        body: `<iframe srcdoc="<script>alert(1)</script><p style='a'>x</p>"></iframe><iframe srcdoc='<script>1</script>'></iframe>`,
+      }),
+    );
+
+    expect(await verifyCsp({ directories: [dir] })).toEqual([]);
+  });
+
+  test("still reports an inline script after an srcdoc attribute", async () => {
+    write("a.html", page({ body: `<iframe srcdoc="<b>x</b>"></iframe><script>x()</script>` }));
+
+    const violations = await verifyCsp({ directories: [dir] });
+
+    expect(violations.map((v) => v.rule)).toEqual(["inline-script-unprotected"]);
+  });
+});
+
 describe("reportViolations", () => {
   const violations = [
     { file: "a.html", line: 3, rule: "inline-style-attribute", snippet: "<i style>" },
@@ -216,6 +291,27 @@ describe("hasCspConfigured", () => {
   });
 });
 
+describe("cspVerificationMode", () => {
+  const mode = (csp: object, explicit?: "fail" | "warn") =>
+    cspVerificationMode({ builder: { config: { csp } }, mode: explicit });
+
+  test("defaults to fail when enforcing directives are set", () => {
+    expect(mode({ directives: { "script-src": ["self"] } })).toBe("fail");
+    expect(
+      mode({ directives: { "script-src": ["self"] }, reportOnly: { "img-src": ["self"] } }),
+    ).toBe("fail");
+  });
+
+  test("defaults to warn when only reportOnly is set", () => {
+    expect(mode({ reportOnly: { "script-src": ["self"] } })).toBe("warn");
+  });
+
+  test("an explicit mode always wins", () => {
+    expect(mode({ reportOnly: { "script-src": ["self"] } }, "fail")).toBe("fail");
+    expect(mode({ directives: { "script-src": ["self"] } }, "warn")).toBe("warn");
+  });
+});
+
 describe("adapter", () => {
   function fakeBuilder(csp: object, out: string) {
     const noop = () => {};
@@ -253,5 +349,19 @@ describe("adapter", () => {
     }
 
     expect(String(failure)).toContain("inline-style-attribute");
+  });
+
+  test("adapt() only warns when just reportOnly is configured", async () => {
+    const out = join(dir, "build");
+    const adapter = adapterEsb({ out, precompress: false });
+
+    let failure: unknown;
+    try {
+      await adapter.adapt(fakeBuilder({ reportOnly: { "script-src": ["self"] } }, dir));
+    } catch (error) {
+      failure = error;
+    }
+
+    expect(String(failure)).not.toContain("inline-style-attribute");
   });
 });
