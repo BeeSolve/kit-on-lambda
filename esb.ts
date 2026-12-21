@@ -10,6 +10,7 @@ import { reportViolations, verifyCsp } from "./csp-verify.js";
 import {
   computeRoutes,
   cspTemplateFiles,
+  cspVerificationMode,
   hasCspConfigured,
   detectPackageManager,
   installCommand,
@@ -60,7 +61,7 @@ interface AdapterOptions {
      * `"fail"` stops the build and lists every violation, `"warn"` logs them
      * and continues.
      *
-     * @default "fail"
+     * @default "fail" when `kit.csp.directives` is set, "warn" when only `kit.csp.reportOnly` is set
      */
     mode?: "fail" | "warn";
   };
@@ -115,7 +116,7 @@ export default (options: AdapterOptions = {}): Adapter => {
             directories: [`${out}/client`, `${out}/prerendered`],
             files: cspTemplateFiles(builder),
           }),
-          mode: options.csp?.mode ?? "fail",
+          mode: cspVerificationMode({ builder, mode: options.csp?.mode }),
           log: builder.log,
         });
       }

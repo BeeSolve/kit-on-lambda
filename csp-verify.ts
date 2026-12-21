@@ -25,11 +25,17 @@ const blockPattern = new RegExp(
 );
 const tagPattern = new RegExp(String.raw`<([a-zA-Z][^\s/>]*)(${attributesPattern})>`, "g");
 const attributePattern = /([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
+const textareaPattern = new RegExp(
+  String.raw`(<textarea\b${attributesPattern}>)([\s\S]*?)(?=</textarea\s*>|$)`,
+  "gi",
+);
+const srcdocPattern = /\bsrcdoc\s*=\s*(?:"([^"]*)"|'([^']*)')/gi;
 const metaPattern = /<meta\b(?:"[^"]*"|'[^']*'|[^'">])*>/gi;
 const urlAttributes = new Set(["href", "src", "action", "formaction", "xlink:href", "data"]);
 const dataScriptTypes = /^(application\/(ld\+)?json|text\/(plain|template))/i;
 const unsafeKeywords = new Set(["'unsafe-inline'", "'unsafe-eval'", "'unsafe-hashes'", "*"]);
 const wildcardSchemes = new Set(["https:", "http:"]);
+const dataScriptDirectives = new Set(["script-src", "script-src-elem"]);
 
 /**
  * Scan the `.html` files below `directories` and the listed `files` for markup
@@ -109,11 +115,29 @@ function checkHtml(props: { file: string; html: string }): Array<CspViolation> {
   const policy = parsePolicy(html);
   for (const source of policy.unsafe) add(policy.index, "unsafe-csp-source", source);
 
+  // Text that browsers do not parse as markup: `<textarea>` content and `srcdoc` values.
+  const textRanges: Array<{ start: number; length: number }> = [];
+  for (const match of html.matchAll(textareaPattern)) {
+    const [, open = "", content = ""] = match;
+    textRanges.push({ start: match.index + open.length, length: content.length });
+  }
+  for (const match of html.matchAll(srcdocPattern)) {
+    const value = match[1] ?? match[2] ?? "";
+    textRanges.push({
+      start: match.index + match[0].length - value.length - 1,
+      length: value.length,
+    });
+  }
+
   // Blank out comments and script/style bodies so their text is not scanned as markup.
   let markup = html;
+  for (const range of textRanges) markup = blank({ markup, ...range });
   for (const match of html.matchAll(blockPattern)) {
     const [whole, element, attributes = "", body = ""] = match;
     const start = match.index;
+    if (textRanges.some((range) => start >= range.start && start < range.start + range.length)) {
+      continue;
+    }
     markup = blank({ markup, start, length: whole.length });
     if (element == null) continue;
 
@@ -137,7 +161,7 @@ function checkHtml(props: { file: string; html: string }): Array<CspViolation> {
         add(match.index, "inline-style-attribute", whole);
       } else if (/^on./.test(name)) {
         add(match.index, "inline-event-handler", whole);
-      } else if (urlAttributes.has(name) && /^\s*javascript:/i.test(decodeEntities(value))) {
+      } else if (urlAttributes.has(name) && isJavascriptUrl(value)) {
         add(match.index, "javascript-url", whole);
       }
     }
@@ -198,6 +222,8 @@ function parsePolicy(html: string): Policy {
       for (const source of sources) {
         if (unsafeKeywords.has(source.toLowerCase()) || wildcardSchemes.has(source.toLowerCase())) {
           policy.unsafe.push(`${key} ${source}`);
+        } else if (dataScriptDirectives.has(key) && source.toLowerCase() === "data:") {
+          policy.unsafe.push(`${key} ${source}`);
         }
       }
     }
@@ -224,14 +250,32 @@ function blank(props: { markup: string; start: number; length: number }): string
   return markup.slice(0, start) + region + markup.slice(start + length);
 }
 
+/**
+ * Browsers decode character references and drop tab, newline and carriage return
+ * inside URLs, so `&#106;avascript:` and `java&#9;script:` are still `javascript:` URLs.
+ */
+function isJavascriptUrl(value: string): boolean {
+  return /^\s*javascript:/i.test(decodeEntities(value).replace(/[\t\n\r]/g, ""));
+}
+
 function decodeEntities(value: string): string {
   return value
+    .replace(/&#(\d{1,7});/g, (whole, code: string) => fromCodePoint(Number(code), whole))
+    .replace(/&#[xX]([0-9a-fA-F]{1,6});/g, (whole, code: string) =>
+      fromCodePoint(Number.parseInt(code, 16), whole),
+    )
+    .replaceAll("&Tab;", "\t")
+    .replaceAll("&NewLine;", "\n")
     .replaceAll("&quot;", '"')
     .replaceAll("&#39;", "'")
     .replaceAll("&apos;", "'")
     .replaceAll("&lt;", "<")
     .replaceAll("&gt;", ">")
     .replaceAll("&amp;", "&");
+}
+
+function fromCodePoint(code: number, fallback: string): string {
+  return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : fallback;
 }
 
 function toSnippet(text: string): string {
