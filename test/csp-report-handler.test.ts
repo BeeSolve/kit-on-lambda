@@ -8,22 +8,45 @@ import type { Violation } from "../files/csp-report/handler.js";
 
 process.env.ORIGIN_TOKEN = "test-origin-token";
 
-const { createHandler, dynamoStore, toBlockedUri, toDocumentPath, toKey } =
-  await import("../files/csp-report/handler.js");
+const {
+  createHandler,
+  dynamoStore,
+  knownDirectives,
+  toBlockedUri,
+  toDirective,
+  toDocumentPath,
+  toKey,
+} = await import("../files/csp-report/handler.js");
 
 const now = Date.UTC(2026, 0, 1, 12, 0, 0);
 
 type Stored = { key: string; violation: Violation; now: number; expiresAt: number };
 
-function setup(config: { maxBodyBytes?: number; maxKeysPerMinute?: number } = {}) {
+function setup(
+  config: {
+    maxBodyBytes?: number;
+    maxKeysPerMinute?: number;
+    maxWritesPerMinute?: number;
+    site?: string;
+    now?: () => number;
+  } = {},
+) {
+  const { now: clock = () => now, ...rest } = config;
   const stored: Array<Stored> = [];
   const lines: Array<string> = [];
   const handle = createHandler({
-    config: { maxBodyBytes: 8192, ttlSeconds: 3600, maxKeysPerMinute: 60, ...config },
+    config: {
+      maxBodyBytes: 8192,
+      ttlSeconds: 3600,
+      maxKeysPerMinute: 60,
+      maxWritesPerMinute: 300,
+      site: "test-site",
+      ...rest,
+    },
     store: async (item) => {
       stored.push(item);
     },
-    now: () => now,
+    now: clock,
     log: (line) => lines.push(line),
   });
   return { handle, stored, lines };
@@ -108,7 +131,10 @@ describe("csp report handler", () => {
     expect(lines).toHaveLength(1);
     const emf = JSON.parse(lines[0] ?? "");
     expect(emf._aws.CloudWatchMetrics[0].Namespace).toBe("KitOnLambda/Csp");
-    expect(emf._aws.CloudWatchMetrics[0].Dimensions).toEqual([["Directive", "Disposition"]]);
+    expect(emf._aws.CloudWatchMetrics[0].Dimensions).toEqual([
+      ["Site", "Directive", "Disposition"],
+    ]);
+    expect(emf.Site).toBe("test-site");
     expect(emf.ViolationCount).toBe(1);
     expect(lines[0]).not.toContain("token");
     expect(lines[0]).not.toContain("id=1");
@@ -244,9 +270,98 @@ describe("csp report handler", () => {
     expect(stored.map((item) => item.violation.directive)).toEqual(["img-src", "img-src"]);
   });
 
+  it("caps total writes per minute even for one repeated key and resets next minute", async () => {
+    let time = now;
+    const { handle, stored, lines } = setup({ maxWritesPerMinute: 3, now: () => time });
+    const post = () =>
+      handle(
+        event({
+          contentType: "application/csp-report",
+          body: legacy({ "effective-directive": "img-src", "blocked-uri": "inline" }),
+        }),
+      );
+
+    const statuses = [];
+    for (let i = 0; i < 5; i += 1) statuses.push((await post()).statusCode);
+
+    expect(statuses).toEqual([204, 204, 204, 204, 204]);
+    expect(stored).toHaveLength(3);
+    const rejected = lines.map((line) => JSON.parse(line)).filter((line) => line.RejectedCount);
+    expect(rejected).toHaveLength(2);
+    expect(rejected[0]._aws.CloudWatchMetrics[0].Dimensions).toEqual([["Site"]]);
+
+    time += 60_000;
+    await post();
+    expect(stored).toHaveLength(4);
+  });
+
+  it("counts several dropped reports of one request in one metric line", async () => {
+    const { handle, stored, lines } = setup({ maxWritesPerMinute: 1 });
+    const report = (directive: string) => ({
+      type: "csp-violation",
+      url: "https://example.com/",
+      body: { effectiveDirective: directive, blockedURL: "inline" },
+    });
+
+    await handle(
+      event({
+        contentType: "application/reports+json",
+        body: JSON.stringify([report("img-src"), report("font-src"), report("style-src")]),
+      }),
+    );
+
+    expect(stored).toHaveLength(1);
+    const rejected = lines.map((line) => JSON.parse(line)).filter((line) => line.RejectedCount);
+    expect(rejected).toHaveLength(1);
+    expect(rejected[0].RejectedCount).toBe(2);
+  });
+
+  it("maps directives outside the allowlist to unknown so metric dimensions stay bounded", async () => {
+    const { handle, stored, lines } = setup();
+
+    for (const directive of [
+      "made-up-src",
+      "x".repeat(30),
+      "script-src-elemx",
+      "Script-Src",
+      "a b",
+    ]) {
+      await handle(
+        event({
+          contentType: "application/csp-report",
+          body: legacy({ "effective-directive": directive, "blocked-uri": "inline" }),
+        }),
+      );
+    }
+
+    expect(stored.map((item) => item.violation.directive)).toEqual([
+      "unknown",
+      "unknown",
+      "unknown",
+      "script-src",
+      "unknown",
+    ]);
+    const directives = lines.map((line) => JSON.parse(line).Directive);
+    expect(new Set(directives)).toEqual(new Set(["unknown", "script-src"]));
+  });
+
+  it("toDirective keeps real directives and normalizes the violated-directive form", () => {
+    for (const name of knownDirectives) expect(toDirective(name)).toBe(name);
+    expect(toDirective("script-src-elem 'self' https:")).toBe("script-src-elem");
+    expect(toDirective(undefined)).toBe("unknown");
+    expect(toDirective("")).toBe("unknown");
+    expect(knownDirectives.has("unknown")).toBe(false);
+  });
+
   it("returns 500 when the store fails", async () => {
     const handle = createHandler({
-      config: { maxBodyBytes: 8192, ttlSeconds: 1, maxKeysPerMinute: 60 },
+      config: {
+        maxBodyBytes: 8192,
+        ttlSeconds: 1,
+        maxKeysPerMinute: 60,
+        maxWritesPerMinute: 300,
+        site: "s",
+      },
       store: async () => {
         throw new Error("boom");
       },
