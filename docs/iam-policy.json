@@ -32,6 +32,12 @@
       "Resource": "*"
     },
     {
+      "Sid": "CspReportOnlyKeyValueStore",
+      "Effect": "Allow",
+      "Action": ["cloudfront-keyvaluestore:*"],
+      "Resource": "arn:aws:cloudfront::ACCOUNT_ID:key-value-store/*"
+    },
+    {
       "Sid": "CspReportingTableQuery",
       "Effect": "Allow",
       "Action": ["dynamodb:Query"],

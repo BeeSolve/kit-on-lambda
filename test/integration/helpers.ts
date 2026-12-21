@@ -1,4 +1,6 @@
 import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -115,13 +117,13 @@ export function buildApp(app: "basic" | "streaming", env: Record<string, string>
   }
 }
 
-export function cdkDeploy(timestamp: string) {
+export function cdkDeploy(timestamp: string, stacks?: Array<string>) {
   const result = spawnSync(
     "bunx",
     [
       "cdk",
       "deploy",
-      "--all",
+      ...(stacks ?? ["--all"]),
       "--concurrency",
       "5",
       "--require-approval",
@@ -157,4 +159,36 @@ export function awsCli(args: Array<string>): unknown {
     throw new Error(`aws ${args.join(" ")} failed: ${result.stderr}`);
   }
   return result.stdout.trim() === "" ? undefined : JSON.parse(result.stdout);
+}
+
+type KvsAdminEvent =
+  | { op: "list" }
+  | { op: "put"; key: string; value: string }
+  | { op: "delete"; key: string };
+
+/**
+ * Reads or changes the CloudFront KeyValueStore through the test-only function of the stack.
+ * The KeyValueStore data plane is not reachable from every machine, Lambda invoke is.
+ */
+export function kvsAdmin(functionName: string, event: KvsAdminEvent): Record<string, string> {
+  const outFile = join(mkdtempSync(join(tmpdir(), "kvs-admin-")), "out.json");
+  const result = awsCli([
+    "lambda",
+    "invoke",
+    "--function-name",
+    functionName,
+    "--cli-binary-format",
+    "raw-in-base64-out",
+    "--payload",
+    JSON.stringify(event),
+    outFile,
+  ]);
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- shape of the invoke response
+  const { FunctionError } = result as { FunctionError?: string };
+  const body = readFileSync(outFile, "utf8");
+  if (FunctionError) {
+    throw new Error(`KeyValueStore function failed: ${body}`);
+  }
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- shape of the function result
+  return JSON.parse(body) as Record<string, string>;
 }
