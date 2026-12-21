@@ -11,7 +11,8 @@ import {
   OriginRequestPolicy,
   ViewerProtocolPolicy,
 } from "aws-cdk-lib/aws-cloudfront";
-import type { Distribution } from "aws-cdk-lib/aws-cloudfront";
+import type { Distribution, IFunction } from "aws-cdk-lib/aws-cloudfront";
+import { FunctionEventType } from "aws-cdk-lib/aws-cloudfront";
 import {
   Dashboard,
   GraphWidget,
@@ -43,6 +44,7 @@ export const cspReportingEndpointsHeader = `${cspReportingEndpointName}="${cspRe
 
 const metricsNamespace = "KitOnLambda/Csp";
 const defaultMaxBodyBytes = 8192;
+const siteNamePattern = /^[A-Za-z0-9_./:@+ -]{1,255}$/;
 
 export type CspReportingProps = {
   /**
@@ -66,6 +68,24 @@ export type CspReportingProps = {
    * @default 60
    */
   readonly maxKeysPerMinute?: number;
+
+  /**
+   * Store writes one Lambda instance makes per minute, counting repeats of the same violation.
+   * Further reports are accepted with 204, not stored, and counted as rejected.
+   *
+   * @default 300
+   */
+  readonly maxWritesPerMinute?: number;
+
+  /**
+   * Value of the `Site` dimension on every metric and of the dashboard filter. It tells apart
+   * several apps in one account and region, which share the `KitOnLambda/Csp` namespace. It is
+   * set by the construct and never read from a request. Allowed: letters, digits and
+   * `_ . / : @ + -` and space, up to 255 characters.
+   *
+   * @default The construct path, with other characters replaced by `-`.
+   */
+  readonly siteName?: string;
 
   /**
    * Caps concurrent executions of the report function, which bounds cost during a report flood.
@@ -98,12 +118,19 @@ export type CspReportingProps = {
  * Opt-in CSP report endpoint: a Lambda behind a same-origin `/_csp-report` CloudFront behavior,
  * a DynamoDB table with the aggregated violations and a CloudWatch dashboard.
  *
- * Pass it to `SvelteKit` as `cspReporting`, or call `addToDistribution` yourself.
+ * Pass it to `SvelteKit` as `cspReporting`, which calls `addToDistribution` for you. If you
+ * create it yourself you must call `addToDistribution`: it gives the function the `ORIGIN_TOKEN`
+ * that `@beesolve/lambda-function-url-protection` requires at init, and without it the function
+ * fails every invocation.
  */
 export class CspReporting extends Construct {
   readonly handler: Nodejs26Function;
   readonly table: Table;
   readonly dashboard: Dashboard;
+  /**
+   * Value of the `Site` metric dimension.
+   */
+  readonly siteName: string;
   private readonly originRequestPolicy: OriginRequestPolicy;
 
   constructor(scope: Construct, id: string, props: CspReportingProps = {}) {
@@ -113,11 +140,20 @@ export class CspReporting extends Construct {
       retention = Duration.days(30),
       maxBodyBytes = defaultMaxBodyBytes,
       maxKeysPerMinute = 60,
+      maxWritesPerMinute = 300,
+      siteName = this.node.path.replace(/[^A-Za-z0-9_./:@+ -]/g, "-").slice(0, 255),
       reservedConcurrentExecutions = 5,
       removalPolicy = RemovalPolicy.DESTROY,
       lambdaProps = {},
       handlerDirectory = fileURLToPath(new URL("./files/csp-report/", import.meta.url)),
     } = props;
+
+    if (!siteNamePattern.test(siteName)) {
+      throw new Error(
+        `CspReporting siteName "${siteName}" must be 1 to 255 characters of letters, digits, space and _ . / : @ + -`,
+      );
+    }
+    this.siteName = siteName;
 
     this.table = new Table(this, "Table", {
       partitionKey: { name: "pk", type: AttributeType.STRING },
@@ -137,6 +173,8 @@ export class CspReporting extends Construct {
         TTL_SECONDS: String(retention.toSeconds()),
         MAX_BODY_BYTES: String(maxBodyBytes),
         MAX_KEYS_PER_MINUTE: String(maxKeysPerMinute),
+        MAX_WRITES_PER_MINUTE: String(maxWritesPerMinute),
+        SITE_NAME: siteName,
       },
       ...lambdaProps,
     });
@@ -159,8 +197,18 @@ export class CspReporting extends Construct {
   /**
    * Adds the `/_csp-report` behavior: POST allowed, never cached, HTTPS only, only the
    * `content-type` header forwarded, no cookies and no query string.
+   *
+   * Required. It also adds the `ORIGIN_TOKEN` environment variable to the report function,
+   * which the origin protection needs at init. `SvelteKit` calls it for `cspReporting`.
+   *
+   * Pass `viewerRequestFunction` to guard the endpoint, for example with the Basic
+   * authentication function of the site. `SvelteKit` does this when `basicHttpAuthentication`
+   * is set.
    */
-  addToDistribution(distribution: Distribution): void {
+  addToDistribution(
+    distribution: Distribution,
+    props: { viewerRequestFunction?: IFunction } = {},
+  ): void {
     distribution.addBehavior(
       cspReportPath,
       protectedFunctionUrlOrigin({ handler: this.handler, invokeMode: InvokeMode.BUFFERED }),
@@ -171,18 +219,28 @@ export class CspReporting extends Construct {
         allowedMethods: AllowedMethods.ALLOW_ALL,
         cachePolicy: CachePolicy.CACHING_DISABLED,
         originRequestPolicy: this.originRequestPolicy,
+        functionAssociations:
+          props.viewerRequestFunction != null
+            ? [
+                {
+                  eventType: FunctionEventType.VIEWER_REQUEST,
+                  function: props.viewerRequestFunction,
+                },
+              ]
+            : undefined,
       },
     );
   }
 
   private createDashboard(): Dashboard {
     const search = (metricName: string, period: number) =>
-      `SEARCH('{${metricsNamespace},Directive,Disposition} MetricName="${metricName}"', 'Sum', ${period})`;
+      `SEARCH('{${metricsNamespace},Site,Directive,Disposition} Site="${this.siteName}" MetricName="${metricName}"', 'Sum', ${period})`;
 
     const plain = (metricName: string) =>
       new Metric({
         namespace: metricsNamespace,
         metricName,
+        dimensionsMap: { Site: this.siteName },
         statistic: "Sum",
         period: Duration.minutes(5),
       });
@@ -245,7 +303,7 @@ export class CspReporting extends Construct {
         width: 24,
         logGroupNames: [this.handler.logGroup.logGroupName],
         queryLines: [
-          "filter ispresent(blockedUri)",
+          `filter ispresent(blockedUri) and Site = "${this.siteName}"`,
           "stats sum(ViolationCount) as hits by documentPath, Directive, blockedUri",
           "sort hits desc",
           "limit 20",

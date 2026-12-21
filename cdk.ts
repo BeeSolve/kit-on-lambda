@@ -64,7 +64,9 @@ type BaseProps = {
   /**
    * Adds an opt-in `/_csp-report` endpoint that collects Content Security Policy violation
    * reports on the same origin, aggregates them in DynamoDB and shows them on a CloudWatch
-   * dashboard. Pass `true` for the defaults.
+   * dashboard. Pass `true` for the defaults. The construct attaches the endpoint to the
+   * distribution itself (`CspReporting.addToDistribution`), which the report function needs,
+   * and it applies `basicHttpAuthentication` to the endpoint too.
    *
    * @default No CSP report endpoint.
    */
@@ -72,7 +74,8 @@ type BaseProps = {
 
   /**
    * If provided, a CloudFront function is deployed that checks Basic HTTP authentication
-   * credentials against each request.
+   * credentials against each request. It also guards the `/_csp-report` behavior when
+   * `cspReporting` is set.
    */
   readonly basicHttpAuthentication?: {
     readonly username: string;
@@ -204,26 +207,11 @@ export class SvelteKit extends Construct {
     // signs origin requests — so no public bucket policy is required.
     const s3Origin = S3BucketOrigin.withOriginAccessControl(bucket);
 
-    const distribution = new Distribution(this, "Distribution", {
-      comment: `${this.node.path} SvelteKit distribution.`,
-      defaultBehavior: {
-        origin: toDefaultOrigin({
-          handler,
-          invokeMode: props.invokeMode,
-        }),
-        viewerProtocolPolicy: ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
-        originRequestPolicy: OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
-        allowedMethods: AllowedMethods.ALLOW_ALL,
-        cachePolicy: CachePolicy.CACHING_DISABLED,
-        responseHeadersPolicy,
-        functionAssociations:
-          props.basicHttpAuthentication != null
-            ? [
-                {
-                  eventType: FunctionEventType.VIEWER_REQUEST,
-                  function: new CloudfrontFunction(this, "AuthHandler", {
-                    runtime: FunctionRuntime.JS_2_0,
-                    code: FunctionCode.fromInline(`async function handler(event) {
+    const authFunction =
+      props.basicHttpAuthentication != null
+        ? new CloudfrontFunction(this, "AuthHandler", {
+            runtime: FunctionRuntime.JS_2_0,
+            code: FunctionCode.fromInline(`async function handler(event) {
             const request = event.request;
             var authString = 'Basic ' + Buffer.from("${props.basicHttpAuthentication.username}" + ':' + "${props.basicHttpAuthentication.password}").toString('base64');
             // Check for Authorization header
@@ -240,9 +228,24 @@ export class SvelteKit extends Construct {
                 },
             };
         }`),
-                  }),
-                },
-              ]
+          })
+        : undefined;
+
+    const distribution = new Distribution(this, "Distribution", {
+      comment: `${this.node.path} SvelteKit distribution.`,
+      defaultBehavior: {
+        origin: toDefaultOrigin({
+          handler,
+          invokeMode: props.invokeMode,
+        }),
+        viewerProtocolPolicy: ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+        originRequestPolicy: OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
+        allowedMethods: AllowedMethods.ALLOW_ALL,
+        cachePolicy: CachePolicy.CACHING_DISABLED,
+        responseHeadersPolicy,
+        functionAssociations:
+          authFunction != null
+            ? [{ eventType: FunctionEventType.VIEWER_REQUEST, function: authFunction }]
             : undefined,
       },
       priceClass: PriceClass.PRICE_CLASS_100,
@@ -255,7 +258,7 @@ export class SvelteKit extends Construct {
         "CspReporting",
         props.cspReporting === true ? {} : props.cspReporting,
       );
-      this.cspReporting.addToDistribution(distribution);
+      this.cspReporting.addToDistribution(distribution, { viewerRequestFunction: authFunction });
     }
 
     const routes: Array<string> = JSON.parse(
