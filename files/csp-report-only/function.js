@@ -37,7 +37,8 @@ function merge(base, directive, extra) {
 async function read(key) {
   try {
     return await kvs.get(key);
-  } catch {
+    // oxlint-disable-next-line no-unused-vars -- CloudFront Functions need a catch binding
+  } catch (error) {
     return undefined;
   }
 }
@@ -79,7 +80,8 @@ async function handler(event) {
       quote(split[1] || ""),
     );
     response.headers["content-security-policy-report-only"] = { value: policy };
-  } catch {
+    // oxlint-disable-next-line no-unused-vars -- CloudFront Functions need a catch binding
+  } catch (error) {
     // fail open
   }
   return response;

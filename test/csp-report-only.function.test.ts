@@ -44,6 +44,11 @@ describe("csp-report-only function", () => {
     expect(statSync(path).size).toBeLessThan(10240);
   });
 
+  it("avoids syntax the CloudFront runtime rejects", () => {
+    // cloudfront-js-2.0 fails with "Token \"{\" not supported" on optional catch bindings.
+    expect(readFileSync(path, "utf-8")).not.toMatch(/catch\s*\{/);
+  });
+
   it("does nothing when the flag is off or missing", async () => {
     const pages = { "/a.html": "sha256-aaa|", __base: base };
 
