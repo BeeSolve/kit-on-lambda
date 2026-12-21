@@ -41,6 +41,17 @@ export type HandlerConfig = {
    * @default 60
    */
   maxKeysPerMinute: number;
+  /**
+   * Maximum number of store writes per minute by one Lambda instance, counting repeats of the
+   * same key. Reports over the cap are accepted with 204 and counted as rejected.
+   *
+   * @default 300
+   */
+  maxWritesPerMinute: number;
+  /**
+   * Fixed value of the `Site` metric dimension. Comes from the construct, never from a request.
+   */
+  site: string;
 };
 
 export type Store = (props: {
@@ -144,9 +155,46 @@ export function toBlockedUri(value: string | undefined): string {
   return "other";
 }
 
-function toDirective(value: string | undefined): string {
+/**
+ * CSP directive names a browser can report. The directive becomes a CloudWatch metric
+ * dimension, so anything else maps to `unknown` to keep the number of metrics bounded.
+ */
+export const knownDirectives: ReadonlySet<string> = new Set([
+  "default-src",
+  "script-src",
+  "script-src-elem",
+  "script-src-attr",
+  "style-src",
+  "style-src-elem",
+  "style-src-attr",
+  "img-src",
+  "font-src",
+  "connect-src",
+  "media-src",
+  "object-src",
+  "frame-src",
+  "child-src",
+  "worker-src",
+  "manifest-src",
+  "prefetch-src",
+  "base-uri",
+  "form-action",
+  "frame-ancestors",
+  "navigate-to",
+  "require-trusted-types-for",
+  "trusted-types",
+  "sandbox",
+  "upgrade-insecure-requests",
+  "block-all-mixed-content",
+  "plugin-types",
+  "report-uri",
+  "report-to",
+  "referrer",
+]);
+
+export function toDirective(value: string | undefined): string {
   const first = value?.trim().split(/\s+/)[0]?.toLowerCase();
-  return first != null && /^[a-z][a-z-]{0,39}$/.test(first) ? first : "unknown";
+  return first != null && knownDirectives.has(first) ? first : "unknown";
 }
 
 function toDisposition(value: string | undefined): Disposition {
@@ -245,10 +293,11 @@ export function toKey(violation: Violation): string {
 function emf(props: {
   now: number;
   metrics: Record<string, number>;
+  site: string;
   dimensions?: Record<string, string>;
   properties?: Record<string, string>;
 }): string {
-  const dimensions = props.dimensions ?? {};
+  const dimensions = { Site: props.site, ...props.dimensions };
   return JSON.stringify({
     _aws: {
       Timestamp: props.now,
@@ -277,21 +326,30 @@ function decodeBody(event: APIGatewayProxyEventV2): Buffer {
 export function createHandler(deps: Dependencies) {
   let windowStart = 0;
   let windowKeys = new Set<string>();
+  let windowWrites = 0;
+  const { site } = deps.config;
 
   function reject(statusCode: number, headers?: Record<string, string>) {
-    deps.log(emf({ now: deps.now(), metrics: { RejectedCount: 1 } }));
+    deps.log(emf({ now: deps.now(), site, metrics: { RejectedCount: 1 } }));
     return emptyResponse(statusCode, headers);
   }
 
-  function withinKeyBudget(key: string, now: number): boolean {
+  /**
+   * Limits distinct keys and total writes per minute. Counts the write when it allows it.
+   */
+  function withinBudget(key: string, now: number): boolean {
     const minute = Math.floor(now / 60_000);
     if (minute !== windowStart) {
       windowStart = minute;
       windowKeys = new Set();
+      windowWrites = 0;
     }
-    if (windowKeys.has(key)) return true;
-    if (windowKeys.size >= deps.config.maxKeysPerMinute) return false;
-    windowKeys.add(key);
+    if (windowWrites >= deps.config.maxWritesPerMinute) return false;
+    if (!windowKeys.has(key)) {
+      if (windowKeys.size >= deps.config.maxKeysPerMinute) return false;
+      windowKeys.add(key);
+    }
+    windowWrites += 1;
     return true;
   }
 
@@ -318,13 +376,14 @@ export function createHandler(deps: Dependencies) {
 
     const now = deps.now();
     if (parsed.ignored > 0) {
-      deps.log(emf({ now, metrics: { IgnoredCount: parsed.ignored } }));
+      deps.log(emf({ now, site, metrics: { IgnoredCount: parsed.ignored } }));
     }
 
+    let dropped = 0;
     for (const violation of parsed.violations) {
       const key = toKey(violation);
-      if (!withinKeyBudget(key, now)) {
-        deps.log(emf({ now, metrics: { RejectedCount: 1 } }));
+      if (!withinBudget(key, now)) {
+        dropped += 1;
         continue;
       }
       try {
@@ -341,6 +400,7 @@ export function createHandler(deps: Dependencies) {
       deps.log(
         emf({
           now,
+          site,
           metrics: { ViolationCount: 1 },
           dimensions: { Directive: violation.directive, Disposition: violation.disposition },
           properties: { documentPath: violation.documentPath, blockedUri: violation.blockedUri },
@@ -348,6 +408,9 @@ export function createHandler(deps: Dependencies) {
       );
     }
 
+    if (dropped > 0) {
+      deps.log(emf({ now, site, metrics: { RejectedCount: dropped } }));
+    }
     return emptyResponse(204);
   };
 }
@@ -392,6 +455,8 @@ function createDefaultHandler() {
       maxBodyBytes: numberFromEnv("MAX_BODY_BYTES", 8192),
       ttlSeconds: numberFromEnv("TTL_SECONDS", 30 * 24 * 60 * 60),
       maxKeysPerMinute: numberFromEnv("MAX_KEYS_PER_MINUTE", 60),
+      maxWritesPerMinute: numberFromEnv("MAX_WRITES_PER_MINUTE", 300),
+      site: process.env["SITE_NAME"] || "default",
     },
     store: dynamoStore({
       tableName: process.env["TABLE_NAME"] ?? "",
