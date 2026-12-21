@@ -40,6 +40,7 @@ export class CspReportingStack extends Stack {
       value: `https://${sk.distribution.distributionDomainName}`,
     });
     new CfnOutput(this, "ReportFunctionName", { value: cspReporting.handler.functionName });
+    new CfnOutput(this, "ReportSiteName", { value: cspReporting.siteName });
     new CfnOutput(this, "ReportTableName", { value: cspReporting.table.tableName });
   }
 }

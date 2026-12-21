@@ -28,6 +28,7 @@ interface StackOutputs {
   CspUrl: string;
   CspFunctionName: string;
   CspTableName: string;
+  CspSiteName: string;
 }
 
 let outputs: StackOutputs;
@@ -51,6 +52,7 @@ if (runInteg) {
         CspUrl: raw[`KitOnLambdaInteg-CspReporting-${ts}`].DistributionUrl,
         CspFunctionName: raw[`KitOnLambdaInteg-CspReporting-${ts}`].ReportFunctionName,
         CspTableName: raw[`KitOnLambdaInteg-CspReporting-${ts}`].ReportTableName,
+        CspSiteName: raw[`KitOnLambdaInteg-CspReporting-${ts}`].ReportSiteName,
       };
     },
     30 * 60 * 1000,
@@ -179,6 +181,15 @@ describeInteg("Config 5: CSP reporting", () => {
     },
   ]);
 
+  const unknownDirectiveReport = JSON.stringify({
+    "csp-report": {
+      "document-uri": `https://example.com${documentPath}`,
+      "blocked-uri": "inline",
+      "effective-directive": `made-up-directive-${ts}`,
+      disposition: "enforce",
+    },
+  });
+
   function post(contentType: string, body: string, url = `${outputs.CspUrl}/_csp-report`) {
     return fetch(url, { method: "POST", headers: { "content-type": contentType }, body });
   }
@@ -216,6 +227,7 @@ describeInteg("Config 5: CSP reporting", () => {
     expect((await post("application/csp-report", cspReport)).status).toBe(204);
     expect((await post("application/reports+json", reportsJson)).status).toBe(204);
     expect((await post("application/csp-report; charset=utf-8", cspReport)).status).toBe(204);
+    expect((await post("application/csp-report", unknownDirectiveReport)).status).toBe(204);
   });
 
   test("rejects a wrong method, content type, malformed JSON and oversized bodies", async () => {
@@ -312,6 +324,20 @@ describeInteg("Config 5: CSP reporting", () => {
     expect(Number(style?.hits.N)).toBe(1);
   });
 
+  test("a directive outside the allowlist is stored as unknown", () => {
+    const item = queryItem(
+      outputs.CspTableName,
+      toKey({
+        documentPath,
+        directive: "unknown",
+        blockedUri: "inline",
+        disposition: "enforce",
+      }),
+    );
+    expect(item?.directive.S).toBe("unknown");
+    expect(Number(item?.hits.N)).toBe(1);
+  });
+
   test(
     "EMF metrics appear in CloudWatch",
     async () => {
@@ -327,10 +353,23 @@ describeInteg("Config 5: CSP reporting", () => {
           "ViolationCount",
         ]);
         // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- shape of the CloudWatch response
-        const { Metrics } = result as { Metrics: Array<{ Dimensions: Array<{ Value: string }> }> };
-        const values = Metrics.flatMap((metric) => metric.Dimensions.map((d) => d.Value));
-        found = values.includes("script-src-elem") && values.includes("style-src-elem");
+        const { Metrics } = result as {
+          Metrics: Array<{ Dimensions: Array<{ Name: string; Value: string }> }>;
+        };
+        // Only metrics of this stack's site. Other runs in the account share the namespace.
+        const own = Metrics.filter((metric) =>
+          metric.Dimensions.some((d) => d.Name === "Site" && d.Value === outputs.CspSiteName),
+        );
+        const values = own.flatMap((metric) => metric.Dimensions.map((d) => d.Value));
+        found =
+          values.includes("script-src-elem") &&
+          values.includes("style-src-elem") &&
+          values.includes("unknown");
         if (!found) await Bun.sleep(15_000);
+        // The made-up directive must never become a dimension value.
+        expect(Metrics.flatMap((m) => m.Dimensions.map((d) => d.Value))).not.toContain(
+          `made-up-directive-${ts}`,
+        );
       }
       expect(found).toBe(true);
     },
