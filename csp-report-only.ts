@@ -3,7 +3,8 @@ import { join, relative, sep } from "node:path";
 
 export interface ReportOnlyOptions {
   /**
-   * Base directives in the SvelteKit spelling, for example `{ "default-src": ["self"] }`.
+   * Base directives in the SvelteKit spelling. It must contain `script-src` and `style-src`, for example
+   * `{ "default-src": ["self"], "script-src": ["self"], "style-src": ["self"] }`.
    * Keyword sources (`self`, `none`, ...) are quoted automatically.
    */
   directives: Record<string, Array<string>>;

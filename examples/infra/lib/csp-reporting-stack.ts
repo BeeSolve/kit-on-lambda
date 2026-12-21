@@ -59,7 +59,6 @@ export class CspReportingStack extends Stack {
           "cloudfront-keyvaluestore:DescribeKeyValueStore",
           "cloudfront-keyvaluestore:ListKeys",
           "cloudfront-keyvaluestore:UpdateKeys",
-          "cloudfront-keyvaluestore:GetKey",
         ],
         resources: [cspReportOnly.store.keyValueStoreArn],
       }),

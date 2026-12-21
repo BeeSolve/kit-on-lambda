@@ -101,5 +101,5 @@ the store.
 - The adapter requires `script-src` and `style-src` in the base directives.
 - `@aws-sdk/signature-v4a` is pinned to a different minor line than the KeyValueStore client.
   The AWS integration test exercises the bundled handler, so run it after each SDK bump.
-- The sync function needs `cloudfront-keyvaluestore:*` permissions on the store only.
+- The sync function needs `DescribeKeyValueStore`, `ListKeys` and `UpdateKeys` on the store only. The deployer needs no `cloudfront-keyvaluestore` permission, because creating the store is covered by `cloudfront:*`.
 - Operators who flip the flag with the AWS CLI need `awscrt` for SigV4a.

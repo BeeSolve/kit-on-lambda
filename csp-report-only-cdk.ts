@@ -96,7 +96,6 @@ export class CspReportOnly extends Construct {
           "cloudfront-keyvaluestore:DescribeKeyValueStore",
           "cloudfront-keyvaluestore:ListKeys",
           "cloudfront-keyvaluestore:UpdateKeys",
-          "cloudfront-keyvaluestore:GetKey",
         ],
         resources: [this.store.keyValueStoreArn],
       }),

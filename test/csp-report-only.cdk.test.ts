@@ -148,7 +148,6 @@ describe("cspReportOnly", () => {
       "cloudfront-keyvaluestore:DescribeKeyValueStore",
       "cloudfront-keyvaluestore:ListKeys",
       "cloudfront-keyvaluestore:UpdateKeys",
-      "cloudfront-keyvaluestore:GetKey",
     ]);
     expect(kvs[0]?.Resource).not.toBe("*");
   });
