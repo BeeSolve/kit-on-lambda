@@ -23,6 +23,8 @@ export function stopLocalServers() {
 }
 
 export async function deployLocalLambda(functionName: string, serverDir: string): Promise<string> {
+  // The handlers read the origin token at init (@beesolve/lambda-function-url-protection v2).
+  process.env.ORIGIN_TOKEN ??= "local-integ-origin-token";
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- typing the shape of a dynamically imported handler module
   const { handler } = (await import(`${serverDir}/handler.js`)) as {
     handler: (
@@ -42,7 +44,10 @@ export async function deployLocalLambda(functionName: string, serverDir: string)
         routeKey: `${req.method} ${url.pathname}`,
         rawPath: url.pathname,
         rawQueryString: url.search.slice(1),
-        headers: Object.fromEntries(req.headers.entries()),
+        headers: {
+          ...Object.fromEntries(req.headers.entries()),
+          "x-origin-token": process.env.ORIGIN_TOKEN ?? "",
+        },
         cookies: cookieHeader ? cookieHeader.split(";").map((c) => c.trim()) : undefined,
         requestContext: {
           apiId: "local",
