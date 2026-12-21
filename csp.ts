@@ -41,6 +41,14 @@ interface StrictCspOptions {
    * @default No report directives.
    */
   reportPath?: string;
+  /**
+   * Sources for `frame-ancestors`, which decides who may embed the app in a frame.
+   * `["none"]` forbids every frame, `["self", "https://parent.example.com"]` allows the app
+   * and one parent. Keywords use the SvelteKit spelling (`self`, `none`) without quotes.
+   *
+   * @default ["self"]
+   */
+  frameAncestors?: Array<string>;
 }
 
 interface StrictCsp {
@@ -93,6 +101,7 @@ const unsafeSources = new Set([
 ]);
 
 const defaultDirectives: Record<string, Array<string>> = {
+  "default-src": ["self"],
   "script-src": ["self"],
   "style-src": ["self"],
   "img-src": ["self", "data:"],
@@ -101,16 +110,9 @@ const defaultDirectives: Record<string, Array<string>> = {
   "object-src": ["none"],
   "base-uri": ["self"],
   "form-action": ["self"],
-  // SvelteKit omits `frame-ancestors` from the `<meta>` tag and keeps it in dynamic page headers.
-  "frame-ancestors": ["self"],
 };
 
-const headerOnlyDirectives = [
-  "frame-ancestors 'self'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  "object-src 'none'",
-];
+const headerOnlyDirectives = ["base-uri 'self'", "form-action 'self'", "object-src 'none'"];
 
 /**
  * Strict Content Security Policy preset for SvelteKit on kit-on-lambda.
@@ -127,7 +129,7 @@ const headerOnlyDirectives = [
  * `responseHeadersPolicy` so `frame-ancestors` is enforced too.
  */
 export function strictCsp(options: StrictCspOptions = {}): StrictCsp {
-  const { sources = {}, allowUnsafe = false, reportPath } = options;
+  const { sources = {}, allowUnsafe = false, reportPath, frameAncestors = ["self"] } = options;
 
   const directives: Record<string, Array<string>> = {};
   for (const [name, values] of Object.entries(defaultDirectives)) {
@@ -149,6 +151,24 @@ export function strictCsp(options: StrictCspOptions = {}): StrictCsp {
     directives[name] = [...new Set([...(directives[name] ?? []), ...extra])];
   }
 
+  if (!allowUnsafe && frameAncestors.some((source) => unsafeSources.has(source.trim()))) {
+    throw new Error(
+      `strictCsp: "*" in "frameAncestors" weakens the policy. Pass allowUnsafe: true to opt in.`,
+    );
+  }
+
+  if (
+    frameAncestors.length === 0 ||
+    (frameAncestors.includes("none") && frameAncestors.length > 1)
+  ) {
+    throw new Error(
+      `strictCsp: frameAncestors must be ["none"] or a non-empty list of sources without "none".`,
+    );
+  }
+
+  // SvelteKit omits `frame-ancestors` from the `<meta>` tag and keeps it in dynamic page headers.
+  directives["frame-ancestors"] = [...new Set(frameAncestors)];
+
   if (reportPath != null && !/^\/[\w\-./~]*$/.test(reportPath)) {
     throw new Error(`strictCsp: reportPath "${reportPath}" must be an absolute path.`);
   }
@@ -157,6 +177,7 @@ export function strictCsp(options: StrictCspOptions = {}): StrictCsp {
   if (reportPath != null) directives["report-uri"] = [reportPath];
 
   const value = [
+    `frame-ancestors ${directives["frame-ancestors"].map(quoteKeyword).join(" ")}`,
     ...headerOnlyDirectives,
     ...(reportPath != null ? [`report-uri ${reportPath}`, "report-to csp-endpoint"] : []),
   ].join("; ");
@@ -189,4 +210,8 @@ export function strictCsp(options: StrictCspOptions = {}): StrictCsp {
       customHeadersBehavior,
     },
   };
+}
+
+function quoteKeyword(source: string): string {
+  return source === "self" || source === "none" ? `'${source}'` : source;
 }

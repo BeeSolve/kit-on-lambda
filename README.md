@@ -463,7 +463,7 @@ The construct exposes:
 
 ## Content Security Policy (`kit-on-lambda/csp`)
 
-`strictCsp()` returns a SvelteKit `csp` value with no `unsafe-*` source (mode `auto`: nonces for dynamic pages, hashes for prerendered pages), plus the header-only directives (`frame-ancestors` and others) that browsers ignore in the `<meta>` tag SvelteKit writes into prerendered pages.
+`strictCsp()` returns a SvelteKit `csp` value with no `unsafe-*` source (mode `auto`: nonces for dynamic pages, hashes for prerendered pages), plus the header-only directives (`frame-ancestors` and others) that browsers ignore in the `<meta>` tag SvelteKit writes into prerendered pages. The policy sets `default-src 'self'`, so frames, media, workers and the manifest need explicit `sources`. `frameAncestors` (default `["self"]`, `["none"]` forbids framing) sets who may embed the app.
 
 ```ts
 import { sveltekit } from "@sveltejs/kit/vite";

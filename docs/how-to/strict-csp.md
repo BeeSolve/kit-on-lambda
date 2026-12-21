@@ -34,8 +34,12 @@ export default defineConfig(async () => ({
 
 The policy uses mode `auto`: SvelteKit adds nonces to dynamic pages and hashes to
 prerendered pages for the inline scripts and styles it generates. The defaults are
-`script-src 'self'`, `style-src 'self'`, `img-src 'self' data:`, `font-src 'self'`,
-`connect-src 'self'`, `object-src 'none'`, `base-uri 'self'` and `form-action 'self'`.
+`default-src 'self'`, `script-src 'self'`, `style-src 'self'`, `img-src 'self' data:`,
+`font-src 'self'`, `connect-src 'self'`, `object-src 'none'`, `base-uri 'self'`,
+`form-action 'self'` and `frame-ancestors 'self'`. `default-src` covers the fetch
+directives without a default of their own (`frame-src`, `media-src`, `worker-src`,
+`manifest-src`), so frames, media, workers and the web manifest load from your origin only
+until you add sources for them.
 
 Add sources per directive. Duplicates are removed.
 
@@ -46,17 +50,26 @@ strictCsp({ sources: { "script-src": ["https://analytics.example.com"] } });
 `strictCsp()` throws when a source is `unsafe-inline`, `unsafe-eval`, `unsafe-hashes`
 or `*`. Pass `allowUnsafe: true` to opt in.
 
+`frameAncestors` decides who may embed the app in a frame. It defaults to `["self"]`.
+Pass `["none"]` to forbid every frame, or list the parents that may embed it. The value
+goes into both the SvelteKit policy and `headers.value`.
+
+```ts
+strictCsp({ frameAncestors: ["none"] });
+strictCsp({ frameAncestors: ["self", "https://parent.example.com"] });
+```
+
 ### 2. Add the response header in CDK
 
 SvelteKit renders the policy of prerendered pages as a `<meta http-equiv>` tag, and
 browsers ignore `frame-ancestors`, `report-uri` and `sandbox` there. Serve those
-directives as a header. `headers.value` holds `frame-ancestors 'self'`, `base-uri`,
-`form-action` and `object-src`. It omits `script-src` and `style-src` on purpose:
+directives as a header. `headers.value` holds `frame-ancestors`, `base-uri`,
+`form-action` and `object-src`. It omits `default-src`, `script-src` and `style-src` on purpose:
 the hashes live only in the `<meta>` tag, so a header with those directives would
 block prerendered pages. Browsers enforce every policy they receive, so the header
 and the `<meta>` tag add up. The policy does not override a `Content-Security-Policy`
 header from the origin: dynamic pages keep the nonce policy SvelteKit sends (it includes
-`frame-ancestors 'self'`), and CloudFront adds this header to static files and
+`frame-ancestors`), and CloudFront adds this header to static files and
 prerendered pages, which have none.
 
 ```ts
@@ -177,6 +190,11 @@ Fix them, or set csp.mode to "warn" in the adapter options.
 
 ## Common Pitfalls
 
+- **Third-party frames, media, workers and manifests are blocked until you list them.**
+  `default-src 'self'` covers `frame-src`, `media-src`, `worker-src` and `manifest-src`.
+  An embedded video player, audio from a CDN or a worker script from another origin needs
+  its origin in `sources`, for example `{ "frame-src": ["https://player.example.com"] }`.
+  The browser console names the blocked URL and directive.
 - **Test with a production build.** `vite dev` adds `'unsafe-inline'` to style
   directives on purpose, so the dev server never shows these errors.
 - **`style:` directives and `style="..."` need a class.** Svelte renders `style:color`
