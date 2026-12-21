@@ -25,9 +25,9 @@ package exposes four entry points: the default esbuild/Node adapter, `kit-on-lam
 
 Both adapters take these options (see the JSDoc in `esb.ts` and `bun.ts` for the rest):
 
-| Option     | Default  | Description                                                                                                                      |
-| ---------- | -------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `csp.mode` | `"fail"` | `"fail"` stops the build on CSP violations in the HTML, `"warn"` logs them. Runs only when `csp` is set in the SvelteKit config. |
+| Option     | Default                                           | Description                                                                                                                      |
+| ---------- | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `csp.mode` | `"fail"` (`"warn"` when only `reportOnly` is set) | `"fail"` stops the build on CSP violations in the HTML, `"warn"` logs them. Runs only when `csp` is set in the SvelteKit config. |
 
 ## Working Examples
 

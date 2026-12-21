@@ -44,7 +44,10 @@ reports, and browser extensions add a lot of noise (`chrome-extension://` and si
    document path and blocked origin, which a Logs Insights widget aggregates.
 8. **Least privilege.** The function role gets only `dynamodb:UpdateItem` on the table.
 9. **Abuse controls without a WAF.** Body cap, a report count cap, reserved concurrency,
-   aggregation and a per-instance per-minute key budget. A WAF rate rule is documented
+   aggregation, a per-instance per-minute key budget and a per-instance per-minute write cap
+   (repeats of one key count). Reports over a cap get 204 and count as `RejectedCount`. The
+   `Directive` metric dimension is limited to standard CSP directive names (`unknown`
+   otherwise), because every distinct dimension value is a billed custom metric. A WAF rate rule is documented
    through `distributionProps.webAclId` and not created, because a CloudFront web ACL must
    live in `us-east-1`, outside the stack of most users.
 10. **No custom UI.** A CloudWatch dashboard and the DynamoDB table cover reading reports.
@@ -63,6 +66,10 @@ reports, and browser extensions add a lot of noise (`chrome-extension://` and si
 - Prerendered pages report only violations of the header policy, because a `<meta>` policy
   cannot carry `report-uri` or `report-to`. A later release addresses report-only policies for
   prerendered pages.
-- The dashboard `SEARCH` expressions cover all metrics in the `KitOnLambda/Csp` namespace of
-  the account and region, so two sites in one account share the by-directive graphs.
+- All metrics carry a `Site` dimension that the construct sets from `siteName` (default: the
+  construct path), and the dashboard filters on it, so two sites in one account and region do
+  not mix. The value never comes from a request.
+- `addToDistribution` is mandatory: it sets `ORIGIN_TOKEN`, which protection v2 requires at
+  init. `SvelteKit` calls it. With `basicHttpAuthentication` the same viewer-request function
+  guards the `/_csp-report` behavior.
 - The consumer-facing handler is prebuilt. Overriding it requires `handlerDirectory`.

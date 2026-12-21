@@ -100,8 +100,10 @@ Each violation is listed as `file:line rule snippet`. `mode` decides what happen
 (await import("kit-on-lambda")).default({ csp: { mode: "warn" } });
 ```
 
-- `"fail"` (default) stops the build with an error that lists every violation.
-- `"warn"` logs the same list and continues.
+- `"fail"` stops the build with an error that lists every violation. It is the default when `directives` is set.
+- `"warn"` logs the same list and continues. It is the default when only `reportOnly` is set, so trialling a report-only policy does not break the build.
+
+An explicit `csp.mode` always wins over these defaults.
 
 The check runs only when `csp` is configured with at least one directive (`directives`
 or `reportOnly`). Apps without a CSP are not checked, so upgrading does not break them.

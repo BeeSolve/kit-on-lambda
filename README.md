@@ -474,11 +474,11 @@ const { csp, headers } = strictCsp();
 // CDK: new ResponseHeadersPolicy(this, "Headers", { securityHeadersBehavior: headers.securityHeadersBehavior })
 ```
 
-When `csp` is configured, both adapters check the build output and the app templates for inline `style` attributes, `on*` handlers, `javascript:` URLs, inline code without nonce or hash, and `unsafe-*` or wildcard sources. The adapter option `csp: { mode }` is `"fail"` (default, the build fails) or `"warn"` (log and continue). Apps without a `csp` config are not checked. Svelte renders `style:` directives as `style` attributes, so use classes. The default `app.html` wrapper `<div style="display: contents">` needs the same conversion. See [Strict CSP](./docs/how-to/strict-csp.md).
+When `csp` is configured, both adapters check the build output and the app templates for inline `style` attributes, `on*` handlers, `javascript:` URLs, inline code without nonce or hash, and `unsafe-*` or wildcard sources. The adapter option `csp: { mode }` is `"fail"` (the build fails, default when `directives` is set) or `"warn"` (log and continue, default when only `reportOnly` is set). Apps without a `csp` config are not checked. Svelte renders `style:` directives as `style` attributes, so use classes. The default `app.html` wrapper `<div style="display: contents">` needs the same conversion. See [Strict CSP](./docs/how-to/strict-csp.md).
 
 ### CSP reports
 
-Set `cspReporting: true` on the `SvelteKit` construct to deploy a same-origin `/_csp-report` endpoint. It accepts `report-uri` and `report-to` reports, drops browser extension noise, aggregates violations in DynamoDB (30 days TTL by default), emits CloudWatch metrics and creates a dashboard. Pass `strictCsp({ reportPath: "/_csp-report" })` to add the matching directives and `Reporting-Endpoints` header. See [CSP Reporting](./docs/how-to/csp-reporting.md).
+Set `cspReporting: true` on the `SvelteKit` construct to deploy a same-origin `/_csp-report` endpoint. It accepts `report-uri` and `report-to` reports, drops browser extension noise, aggregates violations in DynamoDB (30 days TTL by default), emits CloudWatch metrics and creates a dashboard. The endpoint is guarded by `basicHttpAuthentication` when that is set, it limits writes per instance, and it records unknown directive names as `unknown` so callers cannot create metrics. Metrics carry a `Site` dimension (`siteName`). If you use the `CspReporting` construct on its own, call `addToDistribution`. Pass `strictCsp({ reportPath: "/_csp-report" })` to add the matching directives and `Reporting-Endpoints` header. See [CSP Reporting](./docs/how-to/csp-reporting.md).
 
 ## Observability (OpenTelemetry tracing)
 
