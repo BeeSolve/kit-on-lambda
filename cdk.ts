@@ -33,10 +33,12 @@ import { BlockPublicAccess, Bucket, HttpMethods } from "aws-cdk-lib/aws-s3";
 import { BucketDeployment } from "aws-cdk-lib/aws-s3-deployment";
 import { Construct } from "constructs";
 
+import { CspReportOnly } from "./csp-report-only-cdk.js";
 import type { CspReportingProps } from "./csp-reporting.js";
 import { CspReporting } from "./csp-reporting.js";
 import { assertUnreachable } from "./util.js";
 
+export * from "./csp-report-only-cdk.js";
 export * from "./csp-reporting.js";
 
 type BaseProps = {
@@ -71,6 +73,29 @@ type BaseProps = {
    * @default No CSP report endpoint.
    */
   readonly cspReporting?: true | CspReportingProps;
+
+  /**
+   * Sends a `Content-Security-Policy-Report-Only` header with prerendered pages, so you can
+   * try a stricter policy than the enforced one without blocking anything. Pair it with
+   * `cspReporting` to collect the violations.
+   *
+   * Needs the adapter option `csp.prerenderedReportOnly`, which writes
+   * `csp-report-only.json` next to `routes.json`. The deployment throws if the file is missing.
+   * A CloudFront Function on the viewer response of the static behaviors that serve prerendered
+   * pages merges the page hashes into a base policy stored in a CloudFront KeyValueStore. The
+   * enforcing `<meta>` policy of each page stays as it is, and a page's `<meta>` and header
+   * policies both apply.
+   *
+   * Dynamic pages are out of scope. The default (Lambda) behavior and `/_csp-report` never get
+   * the function. KeyValueStore limits apply: 5 MB in total, 1 KB values, 512 byte keys.
+   *
+   * Toggle it without redeploying by setting the `__flag` key of the store (`CspReportOnly.store`)
+   * to `on` or `off`. A deployment only rewrites the key when `enabled` changes. Set
+   * `allowPrefixes` to limit it to some paths.
+   *
+   * @default Not set.
+   */
+  readonly cspReportOnly?: true | { enabled?: boolean; allowPrefixes?: Array<string> };
 
   /**
    * If provided, a CloudFront function is deployed that checks Basic HTTP authentication
@@ -154,6 +179,7 @@ export class SvelteKit extends Construct {
   readonly distribution: Distribution;
   readonly handler: Function;
   readonly cspReporting?: CspReporting;
+  readonly cspReportOnly?: CspReportOnly;
 
   constructor(
     scope: Construct,
@@ -264,6 +290,21 @@ export class SvelteKit extends Construct {
     const routes: Array<string> = JSON.parse(
       readFileSync(resolve(buildDirectory, "routes.json"), "utf-8"),
     );
+    let reportOnlyRoutes = new Set<string>();
+    if (props.cspReportOnly != null) {
+      const mapFile = resolve(buildDirectory, "csp-report-only.json");
+      if (!existsSync(mapFile)) {
+        throw new Error(
+          `cspReportOnly needs ${mapFile}. Set the adapter option csp.prerenderedReportOnly and build again.`,
+        );
+      }
+      this.cspReportOnly = new CspReportOnly(
+        this,
+        "CspReportOnly",
+        props.cspReportOnly === true ? { mapFile } : { mapFile, ...props.cspReportOnly },
+      );
+      reportOnlyRoutes = new Set(this.cspReportOnly.routesFor(routes));
+    }
     for (const route of routes) {
       distribution.addBehavior(route, s3Origin, {
         viewerProtocolPolicy: ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
@@ -271,6 +312,15 @@ export class SvelteKit extends Construct {
         originRequestPolicy: OriginRequestPolicy.USER_AGENT_REFERER_HEADERS,
         cachePolicy: CachePolicy.CACHING_OPTIMIZED,
         responseHeadersPolicy,
+        functionAssociations:
+          this.cspReportOnly != null && reportOnlyRoutes.has(route)
+            ? [
+                {
+                  eventType: FunctionEventType.VIEWER_RESPONSE,
+                  function: this.cspReportOnly.function,
+                },
+              ]
+            : undefined,
       });
     }
 
@@ -292,6 +342,10 @@ export class SvelteKit extends Construct {
       memoryLimit: 3008,
     });
     handler.node.addDependency(assets.upload);
+    // New hashes must be live before the new HTML. Entries of the previous build stay.
+    if (this.cspReportOnly != null) {
+      assets.upload.node.addDependency(this.cspReportOnly.sync);
+    }
     assets.finalizeAfter(handler, distribution);
     grantLegacyDeploymentInvalidation({ scope: this, upload: assets.upload, distribution });
 
