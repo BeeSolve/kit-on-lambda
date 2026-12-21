@@ -75,6 +75,12 @@ the new HTML is in the bucket. The sync keeps the entries of the previous build,
 caches on the previous HTML still match until the next deployment. The store holds the keys
 of at most two builds.
 
+The stack does not wait for edge propagation. `UpdateKeys` returns before all edge locations
+have the new keys, so during the first minutes after a deployment a request for new HTML may
+get no header or the hashes of an older build, which can report spurious violations. The
+function fails open, so this never blocks a page. We accept this window instead of polling
+the store.
+
 ## Consequences
 
 - Prerendered pages get a report-only header that can be switched off in about 1 to 2
@@ -90,6 +96,10 @@ of at most two builds.
   is a synth error.
 - The report-only policy is separate from Kit's enforcing meta tag and is not derived from
   `kit.csp`.
-- Limits: function code 10 KB, key 512 B, value 1 KB, store 5 MB.
+- Limits: function code 10 KB, key 512 B, value 1 KB, store 5 MB. The store holds two
+  builds, so the adapter warns when `csp-report-only.json` exceeds 2.5 MB.
+- The adapter requires `script-src` and `style-src` in the base directives.
+- `@aws-sdk/signature-v4a` is pinned to a different minor line than the KeyValueStore client.
+  The AWS integration test exercises the bundled handler, so run it after each SDK bump.
 - The sync function needs `cloudfront-keyvaluestore:*` permissions on the store only.
 - Operators who flip the flag with the AWS CLI need `awscrt` for SigV4a.

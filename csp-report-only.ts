@@ -17,7 +17,8 @@ interface Log {
 
 const maxKeyBytes = 512;
 const maxValueBytes = 1000;
-const maxFileBytes = 4 * 1024 * 1024;
+// The store holds the keys of two builds, so one build should stay below half of the 5 MB limit.
+const maxFileBytes = 2.5 * 1024 * 1024;
 
 const metaPattern = /<meta\b(?:"[^"]*"|'[^']*'|[^'">])*>/gi;
 const attributePattern = /([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
@@ -137,6 +138,14 @@ export function buildReportOnlyBase(props: ReportOnlyOptions): string {
   const { directives, reportUri, reportTo } = props;
   const parts: Array<string> = [];
 
+  for (const required of ["script-src", "style-src"]) {
+    if (!(required in directives)) {
+      throw new Error(
+        `csp.prerenderedReportOnly.directives must contain "${required}". The adapter adds page hashes to it, and a directive made of hashes only would replace the "default-src" fallback and report same-origin files as violations`,
+      );
+    }
+  }
+
   for (const [name, sources] of Object.entries(directives)) {
     assertSafe({ value: name, what: "directive name" });
     if (name === "report-uri" || name === "report-to") {
@@ -177,7 +186,7 @@ export function writeReportOnlyMap(props: {
 
   if (Buffer.byteLength(json) > maxFileBytes) {
     log.warn(
-      `csp-report-only.json is ${Buffer.byteLength(json)} bytes, above the 4 MB CloudFront KeyValueStore limit`,
+      `csp-report-only.json is ${Buffer.byteLength(json)} bytes, above 2.5 MB. The store holds two builds and is limited to 5 MB, so a deployment may fail`,
     );
   }
 

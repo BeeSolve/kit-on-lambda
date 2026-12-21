@@ -86,32 +86,53 @@ describe("extractPrerenderedHashes", () => {
   });
 });
 
+const required = { "script-src": ["self"], "style-src": ["self"] };
+
 describe("buildReportOnlyBase", () => {
+  test("requires script-src and style-src", () => {
+    expect(() => buildReportOnlyBase({ directives: { "default-src": ["self"] } })).toThrow(
+      /script-src/,
+    );
+    expect(() => buildReportOnlyBase({ directives: { "script-src": ["self"] } })).toThrow(
+      /style-src/,
+    );
+  });
+
   test("renders directives, quotes keywords and appends reporting", () => {
     expect(
       buildReportOnlyBase({
-        directives: { "default-src": ["self"], "img-src": ["self", "data:", "https://a.example"] },
+        directives: { ...required, "img-src": ["self", "data:", "https://a.example"] },
         reportUri: "/_csp-report",
         reportTo: "csp-endpoint",
       }),
     ).toBe(
-      "default-src 'self'; img-src 'self' data: https://a.example; report-uri /_csp-report; report-to csp-endpoint",
+      "script-src 'self'; style-src 'self'; img-src 'self' data: https://a.example; report-uri /_csp-report; report-to csp-endpoint",
     );
   });
 
   test("rejects values that would inject directives", () => {
-    expect(() => buildReportOnlyBase({ directives: { "img-src": ["a; script-src *"] } })).toThrow();
-    expect(() => buildReportOnlyBase({ directives: { "img-src": ["a\nb"] } })).toThrow();
-    expect(() => buildReportOnlyBase({ directives: { "img-src": ["'unsafe-inline'"] } })).toThrow();
+    expect(() =>
+      buildReportOnlyBase({ directives: { ...required, "img-src": ["a; script-src *"] } }),
+    ).toThrow();
+    expect(() =>
+      buildReportOnlyBase({ directives: { ...required, "img-src": ["a\nb"] } }),
+    ).toThrow();
+    expect(() =>
+      buildReportOnlyBase({ directives: { ...required, "img-src": ["'unsafe-inline'"] } }),
+    ).toThrow();
     expect(() => buildReportOnlyBase({ directives: { "img-src; x": ["a"] } })).toThrow();
-    expect(() => buildReportOnlyBase({ directives: {}, reportUri: "/x; script-src *" })).toThrow();
-    expect(() => buildReportOnlyBase({ directives: {}, reportTo: 'a"b' })).toThrow();
-    expect(() => buildReportOnlyBase({ directives: { "report-uri": ["/x"] } })).toThrow();
+    expect(() =>
+      buildReportOnlyBase({ directives: required, reportUri: "/x; script-src *" }),
+    ).toThrow();
+    expect(() => buildReportOnlyBase({ directives: required, reportTo: 'a"b' })).toThrow();
+    expect(() =>
+      buildReportOnlyBase({ directives: { ...required, "report-uri": ["/x"] } }),
+    ).toThrow();
   });
 });
 
 describe("writeReportOnlyMap", () => {
-  const options = { directives: { "default-src": ["self"] } };
+  const options = { directives: required };
 
   test("writes sorted, deterministic json", () => {
     write("b.html", meta("script-src 'sha256-BBB='"));
@@ -125,7 +146,7 @@ describe("writeReportOnlyMap", () => {
     const parsed = JSON.parse(first);
     expect(parsed).toEqual({
       version: 1,
-      base: "default-src 'self'",
+      base: "script-src 'self'; style-src 'self'",
       pages: { "/a.html": "sha256-AAA=|", "/b.html": "sha256-BBB=|" },
     });
     expect(Object.keys(parsed.pages)).toEqual(["/a.html", "/b.html"]);
@@ -178,11 +199,11 @@ describe.each([
   }
 
   test("writes csp-report-only.json when the option is set", async () => {
-    const file = await adapt({ directives: { "default-src": ["self"] } });
+    const file = await adapt({ directives: required });
 
     expect(JSON.parse(readFileSync(file, "utf8"))).toEqual({
       version: 1,
-      base: "default-src 'self'",
+      base: "script-src 'self'; style-src 'self'",
       pages: { "/index.html": "sha256-AAA=|" },
     });
   });

@@ -1,7 +1,14 @@
 import { describe, expect, it } from "bun:test";
 
+import { NoSuchKey } from "@aws-sdk/client-s3";
+
 import type { Changes, Store } from "../files/csp-report-only/sync.js";
-import { applyBatches, planChanges, toBatches } from "../files/csp-report-only/sync.js";
+import {
+  applyBatches,
+  planChanges,
+  readPreviousPages,
+  toBatches,
+} from "../files/csp-report-only/sync.js";
 
 const next = {
   base: "default-src 'self'",
@@ -216,5 +223,28 @@ describe("applyBatches", () => {
     expect(second).toBeInstanceOf(Error);
     expect(first instanceof Error && first.message).toBe("conflict");
     expect(second instanceof Error && second.message).toBe("boom");
+  });
+});
+
+describe("readPreviousPages", () => {
+  it("returns the pages of the previous map", async () => {
+    expect(await readPreviousPages(async () => next)).toEqual(next.pages);
+  });
+
+  it("treats a missing map as no previous build", async () => {
+    const missing = new NoSuchKey({ message: "gone", $metadata: {} });
+    expect(
+      await readPreviousPages(async () => {
+        throw missing;
+      }),
+    ).toEqual({});
+  });
+
+  it("rethrows other errors so the previous keys are not deleted", async () => {
+    const failure = new Error("throttled");
+    const error = await readPreviousPages(async () => {
+      throw failure;
+    }).catch((reason: unknown) => reason);
+    expect(error).toBe(failure);
   });
 });

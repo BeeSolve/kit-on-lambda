@@ -31,7 +31,12 @@ export default defineConfig({
       adapter: adapter({
         csp: {
           prerenderedReportOnly: {
-            directives: { "default-src": ["self"], "img-src": ["self", "data:"] },
+            directives: {
+              "default-src": ["self"],
+              "script-src": ["self"],
+              "style-src": ["self"],
+              "img-src": ["self", "data:"],
+            },
             reportUri: "/_csp-report",
           },
         },
@@ -42,7 +47,7 @@ export default defineConfig({
 });
 ```
 
-Use the SvelteKit spelling for sources (`self`, `none`). The adapter quotes keyword sources. The adapter merges the script hashes of a page into `script-src` and the style hashes into `style-src` of the policy for that page. If the base has no such directive, the adapter adds it. Use `reportUri` and `reportTo` for the report target. Do not put `report-uri` or `report-to` into `directives`. Values must not contain `;`, `,`, quotes or whitespace.
+Use the SvelteKit spelling for sources (`self`, `none`). The adapter quotes keyword sources. The adapter merges the script hashes of a page into `script-src` and the style hashes into `style-src` of the policy for that page. `directives` must contain both `script-src` and `style-src`, and the build fails without them. A directive made of hashes only would replace the `default-src` fallback, so every same-origin script and style would be reported. Use `reportUri` and `reportTo` for the report target. Do not put `report-uri` or `report-to` into `directives`. Values must not contain `;`, `,`, quotes or whitespace.
 
 The options work the same in `kit-on-lambda/bun`.
 
@@ -96,17 +101,17 @@ The flag and the allow list survive deployments. A deployment writes `__flag` an
 - **Fail open.** The function wraps everything in `try`/`catch`. A missing key, a store error or bad data returns the response unchanged. A missing `__flag` counts as off.
 - **Only URLs that reach S3.** The header is added when the request path equals the key of a page, for example `/prerendered.html` or `/docs/index.html`. Extensionless paths such as `/prerendered` and the path `/` go to the Lambda behavior, so they get no header. Today the Lambda answers `404` for an extensionless path of a prerendered page. That is existing behavior and not changed here.
 - **Own policy, not Kit's.** The report-only policy is built from `directives` of the adapter option. It is not derived from `kit.csp`.
-- **Staged deployment.** The store is filled before the new HTML is uploaded. The previous build's keys stay until the next deployment, so open pages keep matching ([ADR 011](https://github.com/BeeSolve/kit-on-lambda/blob/main/docs/adr/011-csp-report-only-kvs.md)).
+- **Staged deployment.** The store is filled before the new HTML is uploaded. The previous build's keys stay until the next deployment, so open pages keep matching. A new key needs about 1 to 2 minutes to reach all edge locations and the stack does not wait for it, so the first requests for new HTML can miss the hashes and report spurious violations or get no header ([ADR 011](https://github.com/BeeSolve/kit-on-lambda/blob/main/docs/adr/011-csp-report-only-kvs.md)).
 
 ## Limits
 
-| Limit                         | Value                                                 |
-| ----------------------------- | ----------------------------------------------------- |
-| CloudFront Function code size | 10 KB (the shipped function is a fixed template)      |
-| Key (page path)               | 512 bytes                                             |
-| Value (hashes of one page)    | 1 KB. A page above it is skipped with a build warning |
-| Store size                    | 5 MB (the adapter warns above 4 MB for the JSON file) |
-| One update request            | 50 keys or 3 MB. The sync step batches for you        |
+| Limit                         | Value                                                                  |
+| ----------------------------- | ---------------------------------------------------------------------- |
+| CloudFront Function code size | 10 KB (the shipped function is a fixed template)                       |
+| Key (page path)               | 512 bytes                                                              |
+| Value (hashes of one page)    | 1 KB. A page above it is skipped with a build warning                  |
+| Store size                    | 5 MB for two builds (the adapter warns above 2.5 MB for the JSON file) |
+| One update request            | 50 keys or 3 MB. The sync step batches for you                         |
 
 ## Cost
 

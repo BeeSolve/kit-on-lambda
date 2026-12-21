@@ -7,7 +7,7 @@ import {
   ListKeysCommand,
   UpdateKeysCommand,
 } from "@aws-sdk/client-cloudfront-keyvaluestore";
-import { GetObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { GetObjectCommand, NoSuchKey, S3Client } from "@aws-sdk/client-s3";
 import type { CloudFormationCustomResourceEvent } from "aws-lambda";
 
 /**
@@ -209,6 +209,24 @@ async function readMap(props: { bucket: string; key: string }): Promise<ReportOn
   return { base: String(parsed.base ?? ""), pages: parsed.pages ?? {} };
 }
 
+/**
+ * Pages of the previous build. Only a missing map (first deployment, garbage-collected asset)
+ * means "no previous build". Any other error must fail the resource, because treating it as
+ * empty would delete the keys of the previous build.
+ */
+export async function readPreviousPages(
+  read: () => Promise<ReportOnlyMap>,
+): Promise<Record<string, string>> {
+  try {
+    return (await read()).pages;
+  } catch (error) {
+    if (error instanceof NoSuchKey) {
+      return {};
+    }
+    throw error;
+  }
+}
+
 function parseProperties(raw: Record<string, unknown>): Properties {
   return {
     mapBucket: String(raw.MapBucket),
@@ -230,14 +248,9 @@ export async function handler(event: CloudFormationCustomResourceEvent) {
   let previous: Record<string, string> = {};
   let previousProperties: Properties | undefined;
   if (event.RequestType === "Update") {
-    previousProperties = parseProperties(event.OldResourceProperties);
-    try {
-      previous = (
-        await readMap({ bucket: previousProperties.mapBucket, key: previousProperties.mapKey })
-      ).pages;
-    } catch {
-      previous = {};
-    }
+    const old = parseProperties(event.OldResourceProperties);
+    previousProperties = old;
+    previous = await readPreviousPages(() => readMap({ bucket: old.mapBucket, key: old.mapKey }));
   }
 
   const store = createStore(storeArn);
