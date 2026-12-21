@@ -87,3 +87,50 @@ describe("strictCsp reportPath", () => {
     expect(() => strictCsp({ reportPath: "/a;b" })).toThrow("reportPath");
   });
 });
+
+describe("strictCsp default-src", () => {
+  it("falls back to self for fetch directives without their own default", () => {
+    const { csp, headers } = strictCsp();
+
+    expect(csp.directives?.["default-src"]).toEqual(["self"]);
+    expect(csp.directives?.["frame-src"]).toBeUndefined();
+    expect(headers.value).not.toContain("default-src");
+  });
+});
+
+describe("strictCsp frameAncestors", () => {
+  it("defaults to self in the policy and the header", () => {
+    const { csp, headers } = strictCsp();
+
+    expect(csp.directives?.["frame-ancestors"]).toEqual(["self"]);
+    expect(headers.value).toStartWith("frame-ancestors 'self';");
+  });
+
+  it("forbids every frame with none", () => {
+    const { csp, headers } = strictCsp({ frameAncestors: ["none"] });
+
+    expect(csp.directives?.["frame-ancestors"]).toEqual(["none"]);
+    expect(headers.value).toStartWith("frame-ancestors 'none';");
+  });
+
+  it("allows listed parents", () => {
+    const { csp, headers } = strictCsp({
+      frameAncestors: ["self", "https://parent.example.com", "self"],
+    });
+
+    expect(csp.directives?.["frame-ancestors"]).toEqual(["self", "https://parent.example.com"]);
+    expect(headers.value).toStartWith("frame-ancestors 'self' https://parent.example.com;");
+  });
+
+  it("rejects an empty list and none combined with other sources", () => {
+    expect(() => strictCsp({ frameAncestors: [] })).toThrow("frameAncestors");
+    expect(() => strictCsp({ frameAncestors: ["none", "self"] })).toThrow("frameAncestors");
+  });
+
+  it("rejects a wildcard without allowUnsafe", () => {
+    expect(() => strictCsp({ frameAncestors: ["*"] })).toThrow(/allowUnsafe/);
+    expect(strictCsp({ frameAncestors: ["*"], allowUnsafe: true }).headers.value).toStartWith(
+      "frame-ancestors *;",
+    );
+  });
+});
