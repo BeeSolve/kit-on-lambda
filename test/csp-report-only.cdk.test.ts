@@ -67,19 +67,31 @@ function synth(
   return Template.fromStack(stack);
 }
 
-function behaviors(template: Template): {
-  default: Record<string, any>;
-  others: Array<Record<string, any>>;
-} {
+type Behavior = {
+  PathPattern?: string;
+  FunctionAssociations?: Array<{ EventType: string; FunctionARN: unknown }>;
+};
+
+type Resource = { Type: string; DependsOn?: Array<string> };
+
+function behaviors(template: Template): { default: Behavior; others: Array<Behavior> } {
   const [distribution] = Object.values(template.findResources("AWS::CloudFront::Distribution"));
   const config = distribution?.Properties.DistributionConfig;
   return { default: config.DefaultCacheBehavior, others: config.CacheBehaviors };
 }
 
-const viewerResponse = (behavior: Record<string, any>) =>
+const viewerResponse = (behavior: Behavior) =>
   (behavior.FunctionAssociations ?? []).filter(
-    (association: any) => association.EventType === "viewer-response",
+    (association) => association.EventType === "viewer-response",
   );
+
+function behaviorFor(others: Array<Behavior>, pattern: string): Behavior {
+  const found = others.find((item) => item.PathPattern === pattern);
+  if (!found) {
+    throw new Error(`no behavior for ${pattern}`);
+  }
+  return found;
+}
 
 describe("cspReportOnly", () => {
   it("creates an empty KeyValueStore and a function that uses it", () => {
@@ -103,10 +115,10 @@ describe("cspReportOnly", () => {
 
     expect(viewerResponse(defaultBehavior)).toEqual([]);
     for (const pattern of ["prerendered.html", "docs/index.html"]) {
-      expect(viewerResponse(others.find((item) => item.PathPattern === pattern)!)).toHaveLength(1);
+      expect(viewerResponse(behaviorFor(others, pattern))).toHaveLength(1);
     }
     for (const pattern of ["favicon.png", "_app/immutable/*", cspReportPath]) {
-      expect(viewerResponse(others.find((item) => item.PathPattern === pattern)!)).toEqual([]);
+      expect(viewerResponse(behaviorFor(others, pattern))).toEqual([]);
     }
   });
 
@@ -128,27 +140,27 @@ describe("cspReportOnly", () => {
     const statements = Object.values(template.findResources("AWS::IAM::Policy")).flatMap(
       (policy) => policy.Properties.PolicyDocument.Statement,
     );
-    const kvs = statements.filter((statement: any) =>
+    const kvs = statements.filter((statement: { Action: unknown }) =>
       JSON.stringify(statement.Action).includes("cloudfront-keyvaluestore"),
     );
     expect(kvs).toHaveLength(1);
-    expect(kvs[0].Action).toEqual([
+    expect(kvs[0]?.Action).toEqual([
       "cloudfront-keyvaluestore:DescribeKeyValueStore",
       "cloudfront-keyvaluestore:ListKeys",
       "cloudfront-keyvaluestore:UpdateKeys",
       "cloudfront-keyvaluestore:GetKey",
     ]);
-    expect(kvs[0].Resource).not.toBe("*");
+    expect(kvs[0]?.Resource).not.toBe("*");
   });
 
   it("uploads assets only after the sync resource", () => {
     const template = synth({ cspReportOnly: true });
 
-    const resources = template.toJSON().Resources as Record<string, any>;
+    const resources: Record<string, Resource> = template.toJSON().Resources;
     const sync = Object.keys(resources).find(
       (key) => resources[key].Type === "AWS::CloudFormation::CustomResource",
     );
-    const dependents = Object.values(resources).filter((resource: any) =>
+    const dependents = Object.values(resources).filter((resource) =>
       (resource.DependsOn ?? []).includes(sync),
     );
     expect(sync).toBeDefined();
@@ -163,9 +175,8 @@ describe("cspReportOnly", () => {
       { EventType: "viewer-request", FunctionARN: expect.anything() },
     ]);
     expect(viewerResponse(defaultBehavior)).toEqual([]);
-    const report = others.find((item) => item.PathPattern === cspReportPath);
-    expect(viewerResponse(report!)).toEqual([]);
-    const page = others.find((item) => item.PathPattern === "prerendered.html");
+    expect(viewerResponse(behaviorFor(others, cspReportPath))).toEqual([]);
+    const page = behaviorFor(others, "prerendered.html");
     expect(page?.FunctionAssociations).toEqual([
       { EventType: "viewer-response", FunctionARN: expect.anything() },
     ]);

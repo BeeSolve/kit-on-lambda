@@ -1,13 +1,15 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
+import bun from "../bun.js";
 import {
   buildReportOnlyBase,
   extractPrerenderedHashes,
   writeReportOnlyMap,
 } from "../csp-report-only.js";
+import esb from "../esb.js";
 
 const meta = (content: string) =>
   `<!doctype html><html><head><meta http-equiv="content-security-policy" content="${content}"></head><body></body></html>`;
@@ -136,13 +138,56 @@ describe("writeReportOnlyMap", () => {
       "/base/index.html": "sha256-AAA=|",
     });
   });
+});
 
-  test("adapters call it only when the option is set", () => {
-    for (const file of ["../esb.ts", "../bun.ts"]) {
-      const source = readFileSync(join(import.meta.dir, file), "utf8");
-      expect(source).toMatch(
-        /if \(options\.csp\?\.prerenderedReportOnly\) \{[\s\S]*?writeReportOnlyMap/,
-      );
-    }
+describe.each([
+  ["esb", esb],
+  ["bun", bun],
+])("%s adapter", (_name, adapter) => {
+  const stop = new Error("stop after the report-only step");
+
+  // Runs adapt() against a minimal builder. writeServer throws, which ends adapt() right after
+  // the asset, compress, report-only and verification steps and before any bundling.
+  async function adapt(prerenderedReportOnly?: { directives: Record<string, Array<string>> }) {
+    const out = join(root, "build");
+    const builder = {
+      log: { minor: () => {}, warn: (message: string) => warnings.push(message) },
+      config: { paths: { base: "" }, csp: {} },
+      getBuildDirectory: (name: string) => join(root, ".svelte-kit", name),
+      writeClient: () => [],
+      writePrerendered: (dir: string) => {
+        mkdirSync(dir, { recursive: true });
+        writeFileSync(join(dir, "index.html"), meta("script-src 'sha256-AAA='"));
+        return ["index.html"];
+      },
+      compress: async () => {},
+      writeServer: () => {
+        throw stop;
+      },
+    };
+    const instance = adapter({
+      out,
+      precompress: false,
+      csp: prerenderedReportOnly && { prerenderedReportOnly },
+    });
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- minimal fake of the Builder
+    const fake = builder as unknown as Parameters<typeof instance.adapt>[0];
+    const error = await Promise.resolve(instance.adapt(fake)).catch((reason: unknown) => reason);
+    expect(error).toBe(stop);
+    return join(out, "csp-report-only.json");
+  }
+
+  test("writes csp-report-only.json when the option is set", async () => {
+    const file = await adapt({ directives: { "default-src": ["self"] } });
+
+    expect(JSON.parse(readFileSync(file, "utf8"))).toEqual({
+      version: 1,
+      base: "default-src 'self'",
+      pages: { "/index.html": "sha256-AAA=|" },
+    });
+  });
+
+  test("writes nothing when the option is not set", async () => {
+    expect(existsSync(await adapt())).toBe(false);
   });
 });

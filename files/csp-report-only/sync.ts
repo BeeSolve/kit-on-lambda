@@ -130,8 +130,15 @@ export function toBatches(changes: Changes): Array<Changes> {
   return batches;
 }
 
+function required(value: string | undefined, name: string): string {
+  if (value == null) {
+    throw new Error(`KeyValueStore response is missing ${name}`);
+  }
+  return value;
+}
+
 function isConflict(error: unknown): boolean {
-  const name = (error as { name?: string } | null)?.name;
+  const name = error instanceof Error ? error.name : undefined;
   return name === "ConflictException" || name === "PreconditionFailedException";
 }
 
@@ -167,7 +174,7 @@ export function createStore(storeArn: string): Store {
   return {
     async etag() {
       const result = await client.send(new DescribeKeyValueStoreCommand({ KvsARN: storeArn }));
-      return result.ETag as string;
+      return required(result.ETag, "ETag");
     },
     async list() {
       const items = new Map<string, string>();
@@ -175,7 +182,7 @@ export function createStore(storeArn: string): Store {
       do {
         const result = await client.send(new ListKeysCommand({ KvsARN: storeArn, NextToken }));
         for (const item of result.Items ?? []) {
-          items.set(item.Key as string, item.Value as string);
+          items.set(required(item.Key, "Key"), required(item.Value, "Value"));
         }
         NextToken = result.NextToken;
       } while (NextToken != null);
@@ -190,7 +197,7 @@ export function createStore(storeArn: string): Store {
           Deletes: changes.deletes.length > 0 ? changes.deletes : undefined,
         }),
       );
-      return result.ETag as string;
+      return required(result.ETag, "ETag");
     },
   };
 }
@@ -207,7 +214,7 @@ function parseProperties(raw: Record<string, unknown>): Properties {
     mapBucket: String(raw.MapBucket),
     mapKey: String(raw.MapKey),
     enabled: String(raw.Enabled) === "true",
-    allowPrefixes: raw.AllowPrefixes == null ? undefined : (raw.AllowPrefixes as Array<string>),
+    allowPrefixes: Array.isArray(raw.AllowPrefixes) ? raw.AllowPrefixes.map(String) : undefined,
   };
 }
 

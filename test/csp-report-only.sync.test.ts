@@ -207,12 +207,14 @@ describe("applyBatches", () => {
       store: conflicting.store,
       changes: manyPuts(1),
       retries: 2,
-    }).catch((error: Error) => error);
+    }).catch((error: unknown) => error);
     const second = await applyBatches({ store: broken, changes: manyPuts(1) }).catch(
-      (error: Error) => error,
+      (error: unknown) => error,
     );
 
-    expect((first as Error).message).toBe("conflict");
-    expect((second as Error).message).toBe("boom");
+    expect(first).toBeInstanceOf(Error);
+    expect(second).toBeInstanceOf(Error);
+    expect(first instanceof Error && first.message).toBe("conflict");
+    expect(second instanceof Error && second.message).toBe("boom");
   });
 });

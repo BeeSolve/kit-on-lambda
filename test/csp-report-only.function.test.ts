@@ -1,5 +1,7 @@
 import { describe, expect, it } from "bun:test";
-import { readFileSync, statSync } from "node:fs";
+import { mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 const path = new URL("../files/csp-report-only/function.js", import.meta.url);
 
@@ -11,7 +13,7 @@ const base = "default-src 'self'; script-src 'self'; style-src 'self'; report-ur
 function load(entries: Record<string, string>, failing = false): Handler {
   const source = readFileSync(path, "utf-8").replace(
     /^import cf from ["']cloudfront["'];$/m,
-    "const cf = __cf;",
+    "const cf = globalThis.__cf;",
   );
   const cf = {
     kvs: () => ({
@@ -23,7 +25,11 @@ function load(entries: Record<string, string>, failing = false): Handler {
       },
     }),
   };
-  return new Function("__cf", `${source}\nreturn handler;`)(cf);
+  const file = join(mkdtempSync(join(tmpdir(), "csp-fn-")), "function.mjs");
+  writeFileSync(file, `${source}\nexport { handler };`);
+  Object.assign(globalThis, { __cf: cf });
+  const loaded: { handler: Handler } = require(file);
+  return loaded.handler;
 }
 
 async function run(handler: Handler, uri: string): Promise<Response> {
