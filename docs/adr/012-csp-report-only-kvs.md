@@ -1,4 +1,4 @@
-# ADR 011: Report-only CSP for prerendered pages with a KeyValueStore and a viewer-response function
+# ADR 012: Report-only CSP for prerendered pages with a KeyValueStore and a viewer-response function
 
 ## Status
 

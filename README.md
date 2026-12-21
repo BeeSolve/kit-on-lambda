@@ -464,7 +464,7 @@ The construct exposes:
 
 ## Content Security Policy (`kit-on-lambda/csp`)
 
-`strictCsp()` returns a SvelteKit `csp` value with no `unsafe-*` source (mode `auto`: nonces for dynamic pages, hashes for prerendered pages), plus the header-only directives (`frame-ancestors` and others) that browsers ignore in the `<meta>` tag SvelteKit writes into prerendered pages.
+`strictCsp()` returns a SvelteKit `csp` value with no `unsafe-*` source (mode `auto`: nonces for dynamic pages, hashes for prerendered pages), plus the header-only directives (`frame-ancestors` and others) that browsers ignore in the `<meta>` tag SvelteKit writes into prerendered pages. The policy sets `default-src 'self'`, so frames, media, workers and the manifest need explicit `sources`. `frameAncestors` (default `["self"]`, `["none"]` forbids framing) sets who may embed the app.
 
 ```ts
 import { sveltekit } from "@sveltejs/kit/vite";
@@ -483,7 +483,7 @@ Set `cspReporting: true` on the `SvelteKit` construct to deploy a same-origin `/
 
 ### Report-only CSP for prerendered pages
 
-The `<meta>` CSP of a prerendered page cannot report. Set the adapter option `csp.prerenderedReportOnly` (`directives`, `reportUri`, `reportTo`) to write `csp-report-only.json` with a base policy and the script and style hashes of each page, and set `cspReportOnly: true` (or `{ enabled, allowPrefixes }`) on the `SvelteKit` construct. A CloudFront Function on the viewer response then adds `Content-Security-Policy-Report-Only` from a CloudFront KeyValueStore that a custom resource fills on each deployment. Flip the `__flag` key with `aws cloudfront-keyvaluestore put-key` to switch the header off or on in 1 to 2 minutes, no deployment. Only `.html` URLs that reach S3 get the header, and the construct throws when `csp-report-only.json` is missing. See [Report-only CSP](./docs/how-to/csp-report-only.md) and [ADR 011](./docs/adr/011-csp-report-only-kvs.md).
+The `<meta>` CSP of a prerendered page cannot report. Set the adapter option `csp.prerenderedReportOnly` (`directives`, `reportUri`, `reportTo`) to write `csp-report-only.json` with a base policy and the script and style hashes of each page, and set `cspReportOnly: true` (or `{ enabled, allowPrefixes }`) on the `SvelteKit` construct. A CloudFront Function on the viewer response then adds `Content-Security-Policy-Report-Only` from a CloudFront KeyValueStore that a custom resource fills on each deployment. Flip the `__flag` key with `aws cloudfront-keyvaluestore put-key` to switch the header off or on in 1 to 2 minutes, no deployment. Only `.html` URLs that reach S3 get the header, and the construct throws when `csp-report-only.json` is missing. See [Report-only CSP](./docs/how-to/csp-report-only.md) and [ADR 012](./docs/adr/012-csp-report-only-kvs.md).
 
 ## Observability (OpenTelemetry tracing)
 

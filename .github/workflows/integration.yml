@@ -15,8 +15,10 @@ on:
       - "*.ts"
       - "files/**"
 
+# One group for every ref: all runs deploy into the same AWS account, and integ-cleanup.sh
+# destroys every KitOnLambdaInteg-* stack, so concurrent runs would tear down each other.
 concurrency:
-  group: integ-${{ github.ref }}
+  group: integ
   cancel-in-progress: false
 
 jobs:
