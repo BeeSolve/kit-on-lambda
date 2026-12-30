@@ -159,10 +159,10 @@ describe("cspReportOnly", () => {
     const sync = Object.keys(resources).find(
       (key) => resources[key].Type === "AWS::CloudFormation::CustomResource",
     );
+    if (sync == null) throw new Error("expected a custom resource for the sync");
     const dependents = Object.values(resources).filter((resource) =>
       (resource.DependsOn ?? []).includes(sync),
     );
-    expect(sync).toBeDefined();
     expect(dependents.length).toBeGreaterThan(0);
   });
 
