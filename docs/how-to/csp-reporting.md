@@ -73,7 +73,7 @@ Without `strictCsp()`, add these yourself:
 
 The endpoint accepts both formats. Chromium browsers prefer `report-to` when both are present, and others fall back to `report-uri`.
 
-Reports reach the endpoint only from policies served as a response header. Prerendered pages carry their main policy in a `<meta>` tag, which cannot report, so they report only violations of the header policy. Report-only support for prerendered pages is planned for a later release.
+Reports reach the endpoint only from policies served as a response header. Prerendered pages carry their main policy in a `<meta>` tag, which cannot report, so they report only violations of the header policy. To get reports for them, use [Report-only CSP](./csp-report-only.md).
 
 ### 3. Read the dashboard
 
@@ -113,4 +113,5 @@ An attacker can still fill the table with distinct fake violations up to those l
 ## See Also
 
 - [Strict CSP](./strict-csp.md)
+- [Report-only CSP](./csp-report-only.md)
 - [Getting Started](./getting-started.md)

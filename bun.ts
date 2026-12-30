@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 
 import type { Adapter, Builder } from "@sveltejs/kit";
 
+import { writeReportOnlyMap } from "./csp-report-only.js";
 import { reportViolations, verifyCsp } from "./csp-verify.js";
 import {
   computeRoutes,
@@ -64,6 +65,20 @@ interface AdapterOptions {
      * @default "fail" when `kit.csp.directives` is set, "warn" when only `kit.csp.reportOnly` is set
      */
     mode?: "fail" | "warn";
+    /**
+     * Writes `csp-report-only.json` next to the build output with a base policy and the hashes of
+     * the inline scripts and styles of every prerendered page. The CDK `cspReportOnly` option
+     * uses it to send a `Content-Security-Policy-Report-Only` header for prerendered pages.
+     *
+     * Sources use the SvelteKit spelling (`self`, `none`), keyword sources are quoted for you.
+     * Script and style hashes of each page are merged into `script-src` and `style-src`.
+     * Nothing is written when this option is not set.
+     */
+    prerenderedReportOnly?: {
+      directives: Record<string, Array<string>>;
+      reportUri?: string;
+      reportTo?: string;
+    };
   };
   /**
    * Options for Bun build
@@ -106,6 +121,16 @@ export default (options: AdapterOptions = {}): Adapter => {
           builder.compress(`${out}/client`),
           builder.compress(`${out}/prerendered`),
         ]);
+      }
+
+      if (options.csp?.prerenderedReportOnly) {
+        builder.log.minor("Writing CSP report-only hashes");
+        writeReportOnlyMap({
+          out,
+          directory: `${out}/prerendered`,
+          options: options.csp.prerenderedReportOnly,
+          log: builder.log,
+        });
       }
 
       if (hasCspConfigured(builder)) {
