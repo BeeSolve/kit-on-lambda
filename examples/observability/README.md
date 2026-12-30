@@ -1,4 +1,4 @@
-# kit-on-lambda — observability example
+# kit-on-lambda - observability example
 
 A minimal SvelteKit 3 app wired for OpenTelemetry tracing on AWS Lambda through
 `kit-on-lambda`. It demonstrates the full chain:
@@ -33,7 +33,7 @@ the matched versions into `build/server/package.json`, and installs them into
 `build/server/node_modules`.
 
 > The `@opentelemetry/*` glob matches every installed `@opentelemetry/...`
-> package, which — with `getNodeAutoInstrumentations()` — is dozens of packages.
+> package, which - with `getNodeAutoInstrumentations()` - is dozens of packages.
 > For a leaner bundle, replace the glob with the specific instrumentations you
 > use (e.g. `@opentelemetry/instrumentation-http`).
 

@@ -131,7 +131,7 @@ describe("SvelteKit with Function URL (default)", () => {
     const template = Template.fromStack(stack);
 
     // Assets are served via a REST S3 origin with OAC, so the bucket is fully
-    // private — no website configuration, all public access blocked.
+    // private - no website configuration, all public access blocked.
     template.hasResourceProperties("AWS::S3::Bucket", {
       PublicAccessBlockConfiguration: {
         BlockPublicAcls: true,

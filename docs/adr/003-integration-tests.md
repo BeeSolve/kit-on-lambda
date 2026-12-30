@@ -21,10 +21,10 @@ Deploy real CDK stacks on every CI run and tear them down afterwards. Stack name
 
 Tests are gated behind `RUN_AWS_INTEG=1` so the file is importable without triggering deploys. The GitHub Actions workflow (`concurrency.cancel-in-progress: false`) ensures a deploy is never orphaned by a superseding push.
 
-GitHub Actions authenticates to AWS via OIDC (`id-token: write` + `aws-actions/configure-aws-credentials`) — no long-lived credentials stored as secrets.
+GitHub Actions authenticates to AWS via OIDC (`id-token: write` + `aws-actions/configure-aws-credentials`) - no long-lived credentials stored as secrets.
 
 ## Consequences
 
 - Each CI run on `main` incurs real AWS costs and takes up to 30 minutes.
-- `examples/infra/outputs.json` must not be committed — it contains ephemeral CloudFront URLs.
+- `examples/infra/outputs.json` must not be committed - it contains ephemeral CloudFront URLs.
 - Phase 2 test coverage (cache headers, precompressed assets, origin-token bypass, warm latency, Set-Cookie roundtrip, basic auth variant) is deferred until Phase 1 is stable.

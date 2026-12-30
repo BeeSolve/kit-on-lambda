@@ -7,7 +7,7 @@ const runLocal = process.env.LOCAL_INTEG === "1";
 
 function describeLocal(label: string, fn: () => void) {
   if (!runLocal) {
-    describe.skip(`[skipped — set LOCAL_INTEG=1] ${label}`, fn);
+    describe.skip(`[skipped - set LOCAL_INTEG=1] ${label}`, fn);
   } else {
     describe(label, fn);
   }

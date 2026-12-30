@@ -24,7 +24,7 @@ This is the `kit-on-lambda` binding for the generic `agentic-package-docs` skill
 ## Verification Gates (this repo)
 
 ```bash
-bun run check        # oxfmt --check && oxlint . (run `bun run fmt` first if markdown tables need realignment)
+bun run check        # bun fmt --check && bun lint && bun check --no-script (run `bun run fmt` first if markdown tables need realignment)
 bun test
 
 # tarball check

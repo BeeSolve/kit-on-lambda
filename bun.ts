@@ -36,7 +36,7 @@ interface AdapterOptions {
    *
    * The adapter already externalizes the adapter's own runtime dependencies.
    * Add entries here when a dependency must stay a runtime `import` rather than
-   * being inlined — most notably for OpenTelemetry auto-instrumentation:
+   * being inlined - most notably for OpenTelemetry auto-instrumentation:
    * `import-in-the-middle` can only patch modules that are still real `import`s
    * at runtime, so packages you want auto-instrumented (and the instrumentation
    * packages themselves) must be listed here and shipped in `node_modules`

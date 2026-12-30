@@ -3,9 +3,9 @@
 [![npm version](https://img.shields.io/npm/v/kit-on-lambda)](https://www.npmjs.com/package/kit-on-lambda)
 [![license](https://img.shields.io/npm/l/kit-on-lambda)](./LICENSE)
 
-SvelteKit adapter for AWS Lambda — deploy to Node.js or Bun runtimes, bundled with esbuild or Bun, behind CloudFront.
+SvelteKit adapter for AWS Lambda - deploy to Node.js or Bun runtimes, bundled with esbuild or Bun, behind CloudFront.
 
-By default the construct uses a Lambda Function URL as the CloudFront origin (with response streaming). You can override this with any custom origin via the `toDefaultOrigin` prop — for example, an HTTP API Gateway when you need a Lambda authorizer.
+By default the construct uses a Lambda Function URL as the CloudFront origin (with response streaming). You can override this with any custom origin via the `toDefaultOrigin` prop - for example, an HTTP API Gateway when you need a Lambda authorizer.
 
 Three build/runtime configurations are supported:
 
@@ -67,7 +67,7 @@ or set the known domain as a plain string after the first deploy.
 ## Local development
 
 The adapter only affects the **build/deploy** output. Locally you run the app as a
-normal SvelteKit project with Vite — there is no Lambda, CloudFront, or S3 involved:
+normal SvelteKit project with Vite - there is no Lambda, CloudFront, or S3 involved:
 
 ```bash
 bun run dev        # or: npm run dev / vite dev
@@ -102,7 +102,7 @@ import { getAwsEvent } from "@beesolve/lambda-fetch-api";
 
 export const handle: Handle = async ({ event, resolve }) => {
   if (import.meta.env.DEV) {
-    // Local dev: no Lambda context — inject whatever the app needs.
+    // Local dev: no Lambda context - inject whatever the app needs.
     event.locals.session = devSession;
   } else {
     const awsEvent = getAwsEvent(); // safe: only runs inside a real invocation
@@ -113,13 +113,13 @@ export const handle: Handle = async ({ event, resolve }) => {
 ```
 
 Services that build on this adapter often expose a dev fallback so you do not have to
-write this yourself — e.g. [`@beesolve/auth-service`](https://www.npmjs.com/package/@beesolve/auth-service)'s
+write this yourself - e.g. [`@beesolve/auth-service`](https://www.npmjs.com/package/@beesolve/auth-service)'s
 `createSessionHandle({ fallbackSession })` injects a session automatically when not
 running in Lambda. For a full end-to-end walkthrough of running auth-service with this
 adapter locally, see
 [auth-service how-to: local development with kit-on-lambda](https://github.com/beesolve/packages/blob/main/packages/service-auth/docs/how-to/local-development-with-kit-on-lambda.md).
 
-## Option 1 — build with esbuild, run on Node.js runtime
+## Option 1 - build with esbuild, run on Node.js runtime
 
 The default adapter. Uses esbuild to bundle the server and deploys to the official Node.js Lambda runtime.
 
@@ -148,7 +148,7 @@ export default defineConfig({
 > distribution URL at build time. If you do set `paths.assets`, also add the
 > same URL to `csrf.trustedOrigins` and set `paths.origin`.
 
-### Asset paths — `paths.relative` vs `paths.assets`
+### Asset paths - `paths.relative` vs `paths.assets`
 
 SvelteKit references built assets (`/_app/...`, `favicon`, etc.) from every rendered
 page. How those references are written matters here, because the app is served
@@ -158,7 +158,7 @@ the same handler, but the browser resolves relative URLs against the current pat
 The `SvelteKit` construct always adds a CloudFront behavior for each static asset
 directory (`/_app/*`) and top-level static file, pointing them at the S3 bucket. So any
 **root-absolute** asset URL (`/_app/...`) is served straight from S3 regardless of which
-route requested the page — no build-time knowledge of the distribution URL is needed.
+route requested the page - no build-time knowledge of the distribution URL is needed.
 
 You have two ways to make SvelteKit emit URLs that work behind this setup:
 
@@ -203,7 +203,7 @@ cross-origin form and remote-function submissions.
 > [!WARNING]
 > Do **not** leave `paths.relative` at its default (`true`) without setting
 > `paths.assets`. SvelteKit then emits `./_app/...`, which the browser resolves against
-> the current route depth — e.g. a page at `/domains` requests `/domains/_app/...`, which
+> the current route depth - e.g. a page at `/domains` requests `/domains/_app/...`, which
 > 404s and drops all styling/scripts on nested routes. Use either option above.
 
 ```ts
@@ -267,7 +267,7 @@ const { handler, distribution } = new SvelteKit(stack, "SvelteKit", {
 
 ### Accessing the AWS event and context (Node.js runtime)
 
-Install [`@beesolve/lambda-fetch-api`](https://www.npmjs.com/package/@beesolve/lambda-fetch-api) and use `getAwsEvent()` / `getAwsContext()` from anywhere inside a request handler. These are backed by `AsyncLocalStorage` — no request argument needed.
+Install [`@beesolve/lambda-fetch-api`](https://www.npmjs.com/package/@beesolve/lambda-fetch-api) and use `getAwsEvent()` / `getAwsContext()` from anywhere inside a request handler. These are backed by `AsyncLocalStorage` - no request argument needed.
 
 ```ts
 import {
@@ -307,7 +307,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 > setups where SvelteKit's SSR output and the handler were separate module graphs
 > and the package was duplicated, splitting the store.)
 
-## Option 2 — build with Bun, run on Bun runtime
+## Option 2 - build with Bun, run on Bun runtime
 
 Uses Bun to bundle the server and deploys to the Bun Lambda customer-managed runtime (CMR) via [`@beesolve/lambda-bun-runtime`](https://www.npmjs.com/package/@beesolve/lambda-bun-runtime) v4. Response streaming is supported.
 
@@ -366,7 +366,7 @@ const { handler, distribution } = new SvelteKit(stack, "SvelteKit", {
 });
 ```
 
-## Option 3 — build with Bun, run on Node.js runtime
+## Option 3 - build with Bun, run on Node.js runtime
 
 Uses Bun as the bundler but targets the official Node.js Lambda runtime. Useful when you want Bun's faster build times without requiring a custom Lambda runtime.
 
@@ -410,7 +410,7 @@ The default origin sets `ORIGIN_TOKEN` on the handler, which then rejects reques
 
 ### HTTP API Gateway origin
 
-Use this when you need a Lambda authorizer at the gateway level (e.g., for session validation). Response streaming is not available with HTTP API Gateway — the Lambda always uses the buffered handler.
+Use this when you need a Lambda authorizer at the gateway level (e.g., for session validation). Response streaming is not available with HTTP API Gateway - the Lambda always uses the buffered handler.
 
 ```ts
 import { App, Stack, type Environment } from "aws-cdk-lib";
@@ -457,8 +457,8 @@ When using [`@beesolve/auth-service`](https://www.npmjs.com/package/@beesolve/au
 
 The construct exposes:
 
-- `handler` — the Lambda function.
-- `distribution` — the CloudFront distribution.
+- `handler` - the Lambda function.
+- `distribution` - the CloudFront distribution.
 - `cspReporting` - the [CSP report endpoint](./docs/how-to/csp-reporting.md) resources when the option is set.
 
 ## Content Security Policy (`kit-on-lambda/csp`)
@@ -504,7 +504,7 @@ export default defineConfig({
   plugins: [
     sveltekit({
       adapter: adapter({
-        // Keep the OpenTelemetry packages unbundled — see "Why external" below.
+        // Keep the OpenTelemetry packages unbundled - see "Why external" below.
         external: ["@opentelemetry/*", "import-in-the-middle", "require-in-the-middle"],
       }),
       tracing: { server: true },
@@ -555,7 +555,7 @@ bare-specifier `@opentelemetry/api` that the server bundle already shares, so th
 SDK's global tracer provider sees them.
 
 Third-party **auto-instrumentation** is different. `import-in-the-middle` can only
-patch modules that are still real runtime `import`s — if the OTel packages are
+patch modules that are still real runtime `import`s - if the OTel packages are
 inlined into the server bundle, there is nothing left to intercept. Listing them
 in the adapter's `external` option keeps them as runtime imports. The adapter then:
 
@@ -566,7 +566,7 @@ in the adapter's `external` option keeps them as runtime imports. The adapter th
   they ship inside the Lambda bundle alongside the handler.
 
 > The `@opentelemetry/*` glob matches **every** installed `@opentelemetry/...`
-> package — with `getNodeAutoInstrumentations()` that is dozens of packages and a
+> package - with `getNodeAutoInstrumentations()` that is dozens of packages and a
 > larger deployment artifact. For a leaner bundle, list only the specific
 > instrumentations you need (e.g. `@opentelemetry/instrumentation-http`) instead
 > of the glob.
@@ -582,7 +582,7 @@ function (`OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_SERVICE_NAME`), e.g. via
 
 ## Troubleshooting
 
-### SvelteKit named form actions — `?/actionName` query parameter
+### SvelteKit named form actions - `?/actionName` query parameter
 
 AWS (both Function URL and API Gateway) does not allow unencoded `/` in query parameter values. SvelteKit's named form actions use `?/actionName` as the query string, which gets rejected or mangled.
 

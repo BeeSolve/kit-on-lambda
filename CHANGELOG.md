@@ -153,7 +153,7 @@
 
   - Fully support SvelteKit 3's integrated observability on Lambda. When `tracing.server` is enabled and a `src/instrumentation.server.ts` file is present, the adapter emits the instrumentation entry, generates the environment initializer, and wires `builder.instrument(...)` so the instrumentation is guaranteed to load before application code on both the buffered and streaming handlers. First-party `sveltekit.handle.*`, `sveltekit.resolve`, and `sveltekit.load` spans flow through to your OpenTelemetry SDK.
   - Add an `external` build option to both the esbuild (`kit-on-lambda`) and Bun (`kit-on-lambda/bun`) adapters. Listed packages (literal names or trailing-`*` prefixes such as `@opentelemetry/*`) are left unbundled, pinned into `build/server/package.json`, and installed into `build/server/node_modules` so they ship with the handler. This is required for `import-in-the-middle`-based auto-instrumentation, which can only patch modules that remain real runtime `import`s.
-  - Document the full setup in the README and add a runnable `examples/observability` reference app. Notably: do **not** call `module.register("import-in-the-middle/hook.mjs", ...)` yourself — the OpenTelemetry SDK registers `import-in-the-middle` for you, and a current `import-in-the-middle` uses the non-deprecated `module.registerHooks()` API, avoiding the Node `DEP0205` deprecation warning.
+  - Document the full setup in the README and add a runnable `examples/observability` reference app. Notably: do **not** call `module.register("import-in-the-middle/hook.mjs", ...)` yourself - the OpenTelemetry SDK registers `import-in-the-middle` for you, and a current `import-in-the-middle` uses the non-deprecated `module.registerHooks()` API, avoiding the Node `DEP0205` deprecation warning.
 
   **Notes**
 
@@ -174,8 +174,8 @@
 - 7fcc0ae: Fix CloudFront routing and prerendered asset deployment.
 
   - `computeRoutes` no longer emits a greedy one-segment wildcard (e.g. `_app/*`).
-    SvelteKit serves dynamic endpoints under `_app/` too — notably remote
-    functions at `_app/remote/*` — and the broad `_app/*` S3 route shadowed them,
+    SvelteKit serves dynamic endpoints under `_app/` too - notably remote
+    functions at `_app/remote/*` - and the broad `_app/*` S3 route shadowed them,
     sending those dynamic requests to the asset bucket (404/403) instead of the
     Lambda default behaviour. Routes nested two or more levels deep now collapse
     to a two-segment wildcard (`_app/immutable/*`) and one-level files stay exact
@@ -192,8 +192,8 @@
 - Fix CloudFront routing and prerendered asset deployment.
 
   - `computeRoutes` no longer emits a greedy one-segment wildcard (e.g. `_app/*`).
-    SvelteKit serves dynamic endpoints under `_app/` too — notably remote
-    functions at `_app/remote/*` — and the broad `_app/*` S3 route shadowed them,
+    SvelteKit serves dynamic endpoints under `_app/` too - notably remote
+    functions at `_app/remote/*` - and the broad `_app/*` S3 route shadowed them,
     sending those dynamic requests to the asset bucket (404/403) instead of the
     Lambda default behaviour. Routes nested two or more levels deep now collapse
     to a two-segment wildcard (`_app/immutable/*`) and one-level files stay exact
@@ -242,7 +242,7 @@
 
   The `SvelteKit` construct already routes root-absolute asset paths (`/_app/*`, top-level static files) to S3 via per-directory CloudFront behaviors, so emitting root-absolute URLs is sufficient and avoids the first-deploy chicken-and-egg problem of needing the distribution URL before it exists.
 
-  - Add an "Asset paths — `paths.relative` vs `paths.assets`" section explaining both approaches and their trade-offs.
+  - Add an "Asset paths - `paths.relative` vs `paths.assets`" section explaining both approaches and their trade-offs.
   - Present `paths.assets` (absolute CloudFront URL) as an optional alternative for cross-origin/separate-domain asset serving, rather than a requirement.
   - Update the Option 1/2/3 `svelte.config.js` examples to use `paths: { relative: false }`.
   - Add a troubleshooting entry for missing styles/scripts on nested routes (assets 404).
@@ -287,7 +287,7 @@
 - a2b4375: Bump @beesolve/lambda-fetch-api to ^2.0.0, remove unused @beesolve/auth-service dependency, add overrides to deduplicate aws-cdk-lib
 - e613e8f: Document local development in the README: `vite dev` runs the app as a normal
   SvelteKit project (no Lambda), how to load env vars with `bun --env-file`, and that
-  `getAwsEvent()` / `getAwsContext()` throw outside a real invocation — with a
+  `getAwsEvent()` / `getAwsContext()` throw outside a real invocation - with a
   `import.meta.env.DEV` guard pattern for local fallbacks.
 
 ## 0.6.0
@@ -329,7 +329,7 @@
   **Bug fixes:**
 
   - `getAwsEvent()` / `getAwsContext()` now work correctly in all three deployment configs. The root cause was `@beesolve/lambda-fetch-api` being bundled twice (once into the adapter handler, once into the SvelteKit server bundle via the old `runtime.ts` re-export), producing two separate `AsyncLocalStorage` instances. Making `@beesolve/lambda-fetch-api` external in the adapter build ensures a single shared chunk and a single storage instance.
-  - Config 3 (bun bundler + Bun runtime): fixed `application/octet-stream` responses, wrong API response shapes, and 404 returning 200. The CDK stack was configured with `InvokeMode.RESPONSE_STREAM` while the Bun handler uses a buffered `asHttpV2Handler` — changed to `InvokeMode.BUFFERED`.
+  - Config 3 (bun bundler + Bun runtime): fixed `application/octet-stream` responses, wrong API response shapes, and 404 returning 200. The CDK stack was configured with `InvokeMode.RESPONSE_STREAM` while the Bun handler uses a buffered `asHttpV2Handler` - changed to `InvokeMode.BUFFERED`.
 
   **Breaking change:**
 

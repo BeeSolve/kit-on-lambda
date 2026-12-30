@@ -14,7 +14,7 @@ const runInteg = process.env.RUN_AWS_INTEG === "1";
 
 function describeInteg(label: string, fn: () => void) {
   if (!runInteg) {
-    describe.skip(`[skipped — set RUN_AWS_INTEG=1] ${label}`, fn);
+    describe.skip(`[skipped - set RUN_AWS_INTEG=1] ${label}`, fn);
   } else {
     describe(label, fn);
   }

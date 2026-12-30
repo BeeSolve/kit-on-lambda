@@ -203,8 +203,8 @@ export class SvelteKit extends Construct {
     //
     // A REST S3 origin (via OAC) returns real HTTP status codes and the object's
     // stored Content-Type metadata: a missing asset 404s cleanly and never
-    // poisons module imports. OAC also keeps the bucket fully private — CloudFront
-    // signs origin requests — so no public bucket policy is required.
+    // poisons module imports. OAC also keeps the bucket fully private - CloudFront
+    // signs origin requests - so no public bucket policy is required.
     const s3Origin = S3BucketOrigin.withOriginAccessControl(bucket);
 
     const authFunction =

@@ -19,7 +19,7 @@ function describeMaybe(label: string, fn: () => void) {
   if (exampleInstalled) {
     describe(label, fn);
   } else {
-    describe.skip(`[skipped — run \`bun install --cwd examples/observability\`] ${label}`, fn);
+    describe.skip(`[skipped - run \`bun install --cwd examples/observability\`] ${label}`, fn);
   }
 }
 
