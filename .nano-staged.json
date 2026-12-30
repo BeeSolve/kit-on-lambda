@@ -1,4 +1,4 @@
 {
-  "*": "oxfmt --no-error-on-unmatched-pattern",
-  "**/*.{js,ts,jsx,tsx}": "oxlint"
+  "*": "bun fmt --no-script --no-error-on-unmatched-pattern",
+  "**/*.{js,ts,jsx,tsx}": "bun lint --no-script"
 }

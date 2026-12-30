@@ -2,7 +2,7 @@
   let { data } = $props();
 </script>
 
-<h1>kit-on-lambda — observability example</h1>
+<h1>kit-on-lambda - observability example</h1>
 <p>Runtime: {data.runtime}</p>
 <p>Rendered at: {data.timestamp}</p>
 <p>

@@ -10,7 +10,7 @@ The existing integration tests (`integ:deploy-test-destroy`) deploy real CDK sta
 
 ### Emulators evaluated
 
-Two free, MIT-licensed AWS emulators were compared — both emerged after LocalStack moved behind a paywall in March 2026.
+Two free, MIT-licensed AWS emulators were compared - both emerged after LocalStack moved behind a paywall in March 2026.
 
 |                                    | ministack         | floci             |
 | ---------------------------------- | ----------------- | ----------------- |
@@ -25,7 +25,7 @@ Two free, MIT-licensed AWS emulators were compared — both emerged after LocalS
 
 ministack was preferred over floci because: it accepts CloudFront resource creation as a stub (so `cdk deploy` succeeds without a local-specific stack), it covers more services, and CDK usage is explicitly documented in the README. Floci's faster startup (24 ms vs 2 s) is irrelevant when test runs take minutes.
 
-**Apple Container** was also evaluated as a Docker substitute — not viable: requires Socktainer (experimental, macOS 26 only) to expose a Docker-compatible socket, and has no Docker Compose support.
+**Apple Container** was also evaluated as a Docker substitute - not viable: requires Socktainer (experimental, macOS 26 only) to expose a Docker-compatible socket, and has no Docker Compose support.
 
 **RESPONSE_STREAM** is unsupported in all local tooling surveyed (ministack, floci, AWS SAM CLI, AWS Lambda RIE). Streaming tests remain AWS-only with no known local workaround.
 
@@ -33,9 +33,9 @@ ministack was preferred over floci because: it accepts CloudFront resource creat
 
 Despite winning the emulator comparison, ministack hit two hard blockers when integrated:
 
-1. **`AWS::Lambda::Url` not supported** — CDK stacks include `fn.addFunctionUrl()` which emits an `AWS::Lambda::Url` CloudFormation resource. ministack's CloudFormation emulation rejects it, so `cdk deploy` fails unconditionally.
+1. **`AWS::Lambda::Url` not supported** - CDK stacks include `fn.addFunctionUrl()` which emits an `AWS::Lambda::Url` CloudFormation resource. ministack's CloudFormation emulation rejects it, so `cdk deploy` fails unconditionally.
 
-2. **ESM top-level `await` not supported** — Falling back to the AWS SDK directly (`@aws-sdk/client-lambda`) and invoking the function through ministack's Lambda executor also failed. ministack's native Node.js executor loads handlers with `require()`, which Node.js refuses for ESM modules with top-level `await` — which the SvelteKit adapter produces.
+2. **ESM top-level `await` not supported** - Falling back to the AWS SDK directly (`@aws-sdk/client-lambda`) and invoking the function through ministack's Lambda executor also failed. ministack's native Node.js executor loads handlers with `require()`, which Node.js refuses for ESM modules with top-level `await` - which the SvelteKit adapter produces.
 
 ### Chosen approach: in-process Bun server
 
@@ -60,10 +60,10 @@ Use an in-process `Bun.serve()` proxy as the local test target. No Docker, no ex
 
 | Scenario                                                            | Local                   |
 | ------------------------------------------------------------------- | ----------------------- |
-| EsbNode — esbuild + Node.js                                         | ✅                      |
-| BunNode — Bun bundler + Node.js                                     | ✅                      |
+| EsbNode - esbuild + Node.js                                         | ✅                      |
+| BunNode - Bun bundler + Node.js                                     | ✅                      |
 | SSR home page, API routes, cookies, 404, redirects, `getAwsEvent()` | ✅ (6 tests per config) |
-| BunBun — Bun custom runtime                                         | ❌ AWS-only             |
+| BunBun - Bun custom runtime                                         | ❌ AWS-only             |
 | Static assets (CloudFront → S3)                                     | ❌ AWS-only             |
 | Response streaming > 6 MB                                           | ❌ AWS-only             |
 
@@ -75,4 +75,4 @@ BunBun stays AWS-only because `@beesolve/lambda-bun-runtime` shares `aws-cdk-lib
 bun run integ:local   # ~30 seconds, 12 tests
 ```
 
-No setup required — `beforeAll` builds both adapter configs and starts the servers; `afterAll` tears them down.
+No setup required - `beforeAll` builds both adapter configs and starts the servers; `afterAll` tears them down.

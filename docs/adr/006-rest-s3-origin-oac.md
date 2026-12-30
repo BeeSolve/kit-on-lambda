@@ -17,11 +17,11 @@ policy so CloudFront could read it.
 
 This has a subtle but damaging failure mode. On an S3 **website** endpoint, a
 request for a missing key does not return a clean `404`. It returns the configured
-error/index document — an **HTML** body with `Content-Type: text/html`, often with a
-`200` or `404` status. So when a browser requests a hashed asset that is absent —
+error/index document - an **HTML** body with `Content-Type: text/html`, often with a
+`200` or `404` status. So when a browser requests a hashed asset that is absent -
 for example `/_app/immutable/nodes/5.<hash>.js` after a deploy where the SSR HTML
 references new hashes but the bucket (or the cache in front of it) still has the old
-set — it receives HTML instead of JavaScript. The browser then tries to parse that
+set - it receives HTML instead of JavaScript. The browser then tries to parse that
 HTML as an ES module and throws:
 
 ```
@@ -29,8 +29,8 @@ Unhandled Promise Rejection: TypeError: Importing a module script failed
 ```
 
 The visible effect is that pages render with missing styling and broken interactivity,
-with no clear indication of the real cause. A version skew or a partial asset upload —
-transient, recoverable conditions — is turned into a confusing, silent breakage rather
+with no clear indication of the real cause. A version skew or a partial asset upload -
+transient, recoverable conditions - is turned into a confusing, silent breakage rather
 than an honest, debuggable error.
 
 ## Decision
@@ -40,7 +40,7 @@ Serve the assets from a **REST S3 origin with Origin Access Control (OAC)** usin
 
 - Remove `websiteIndexDocument` (no website endpoint).
 - Set `blockPublicAccess: BlockPublicAccess.BLOCK_ALL` and `enforceSSL: true`.
-- Remove the public `s3:GetObject` resource policy — OAC installs a bucket policy
+- Remove the public `s3:GetObject` resource policy - OAC installs a bucket policy
   scoped to the CloudFront distribution automatically.
 
 CORS is retained on the bucket. All CloudFront behaviors (default SSR plus each route)
@@ -53,7 +53,7 @@ are otherwise unchanged.
 A REST S3 origin returns real HTTP status codes. A missing object 404s with no body,
 so the browser never receives HTML in place of a module. Version skew and partial
 uploads surface as ordinary `404`s in the network panel instead of a cryptic module
-import rejection — the failure becomes obvious and debuggable, and often stops
+import rejection - the failure becomes obvious and debuggable, and often stops
 manifesting as broken rendering at all.
 
 ### 2. Correct Content-Type
@@ -73,7 +73,7 @@ CloudFront distributions (OAI is legacy).
 
 - **Infrastructure change on redeploy.** Existing deployments lose the bucket's website
   configuration and public-read policy; a CloudFront `OriginAccessControl` resource and
-  an OAC-scoped bucket policy are added. This is a resource update, not a data change —
+  an OAC-scoped bucket policy are added. This is a resource update, not a data change -
   the bucket and its objects are retained.
 - **No public URL for the bucket.** Assets are reachable only through CloudFront. Any
   consumer that relied on the raw website URL (there is no supported use of this) would
@@ -108,4 +108,4 @@ default fragile. The construct should provide a correct default. Rejected.
 
 - Downstream investigation that surfaced this:
   `@beesolve/dmarc-dashboard` `docs/bugs/002-cloudfront-module-import-failed.md`.
-- `S3BucketOrigin.withOriginAccessControl` — aws-cdk-lib `aws-cloudfront-origins`.
+- `S3BucketOrigin.withOriginAccessControl` - aws-cdk-lib `aws-cloudfront-origins`.

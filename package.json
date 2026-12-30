@@ -47,14 +47,15 @@
     "./package.json": "./package.json"
   },
   "publishConfig": {
+    "access": "public",
     "provenance": true
   },
   "scripts": {
     "test": "bun test",
-    "lint": "oxlint .",
-    "fmt": "oxfmt",
-    "fmt:check": "oxfmt --check",
-    "check": "oxfmt --check && oxlint .",
+    "lint": "bun lint",
+    "fmt": "bun fmt",
+    "fmt:check": "bun fmt --check",
+    "check": "bun fmt --check && bun lint && bun check --no-script",
     "prepare": "husky",
     "prepublishOnly": "bun --bun run build.ts",
     "version": "changeset version",
@@ -82,9 +83,6 @@
     "esbuild": "^0.28.2",
     "husky": "^9.1.7",
     "nano-staged": "^1.0.2",
-    "oxfmt": "^0.82.0",
-    "oxlint": "^1.97.0",
-    "oxlint-tsgolint": "^7.0.2009",
     "typescript": "^7.0.2"
   },
   "peerDependencies": {

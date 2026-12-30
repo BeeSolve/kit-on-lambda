@@ -26,7 +26,7 @@ declare global {
 // a current `import-in-the-middle` (>= 3.5, as a transitive dependency of
 // `@opentelemetry/instrumentation`) uses the synchronous, non-deprecated
 // `module.registerHooks()` API where the Node version supports it. So keeping
-// the OTel packages up to date is all that is required to stay free of DEP0205 —
+// the OTel packages up to date is all that is required to stay free of DEP0205 -
 // no manual loader registration, which would also double-register the hooks.
 
 // Test seam: when `KOL_SPAN_SINK` points at a file path, capture finished spans

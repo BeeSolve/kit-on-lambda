@@ -90,7 +90,7 @@ await new Promise((resolve) => setTimeout(resolve, 250));
 
 const dumpSpans = globalThis.__dumpSpans;
 if (dumpSpans == null) {
-  console.error("instrumentation did not install __dumpSpans — is KOL_SPAN_SINK set?");
+  console.error("instrumentation did not install __dumpSpans - is KOL_SPAN_SINK set?");
   process.exit(3);
 }
 dumpSpans();

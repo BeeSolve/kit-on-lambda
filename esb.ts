@@ -36,7 +36,7 @@ interface AdapterOptions {
    * Packages to leave unbundled (passed through to esbuild's `external`).
    *
    * The server is otherwise fully bundled. Mark a dependency external when it
-   * must stay a runtime `import` rather than being inlined — most notably for
+   * must stay a runtime `import` rather than being inlined - most notably for
    * OpenTelemetry auto-instrumentation: `import-in-the-middle` can only patch
    * modules that are still real `import`s at runtime, so packages you want
    * auto-instrumented (and the instrumentation packages themselves) must be

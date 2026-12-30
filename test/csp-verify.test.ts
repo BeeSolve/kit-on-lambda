@@ -334,6 +334,7 @@ describe("adapter", () => {
         return [];
       },
       compress: async () => {},
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- same fake as above
     } as unknown as Builder;
   }
 
