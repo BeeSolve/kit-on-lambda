@@ -142,10 +142,9 @@ export function cdkDeploy(timestamp: string, stacks?: Array<string>) {
   }
 }
 
+/** Deletes the stacks of one run in parallel, see `scripts/integ-cleanup.sh`. */
 export function cdkDestroy(timestamp: string) {
-  spawnSync("bunx", ["cdk", "destroy", "--all", "--force"], {
-    cwd: infraDir,
-    env: { ...process.env, INTEG_TIMESTAMP: timestamp },
+  spawnSync("bash", [join(infraDir, "../../scripts/integ-cleanup.sh"), timestamp], {
     stdio: "inherit",
   });
 }
